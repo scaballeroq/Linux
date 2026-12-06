@@ -7,16 +7,20 @@ default:
     @just --list
 
 # Instala todo el entorno por defecto
-setup-all: post-install security fonts bash-setup virtualization mise cockpit ides git-setup languages yt-dlp fastfetch
-    @echo "🚀 Entorno completo de Omarchy 4.5 configurado. Por favor, reinicia el sistema."
+setup-all: fstrim security fonts bash-setup virtualization mise cockpit ides git-setup languages yt-dlp fastfetch
+    @echo "🚀 Entorno completo de Omarchy 4.6 configurado. Por favor, reinicia el sistema."
 
 # =============================================================================
 # CONFIGURACIÓN BASE DEL SISTEMA
 # =============================================================================
 
-# Mantenimiento y verificación del sistema (Chaotic-AUR y fstrim SSD)
-post-install:
-    ./Setup/post-install.sh
+# Mantenimiento SSD NVMe (habilita fstrim.timer semanal)
+fstrim:
+    ./Setup/fstrim.sh
+
+# Diagnóstico de fstrim.timer y soporte TRIM NVMe
+fstrim-status:
+    ./Setup/fstrim.sh --status
 
 # Repositorio precompilado Chaotic-AUR y optimizaciones de Pacman
 chaotic-aur:
