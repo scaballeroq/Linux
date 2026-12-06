@@ -521,7 +521,7 @@ Name=Antigravity IDE
 Comment=Google Antigravity IDE Engine
 GenericName=Integrated Development Environment
 Exec=$command_link --ozone-platform-hint=auto --enable-features=WaylandWindowDecorations --enable-wayland-ime %U
-Icon=antigravity-ide
+Icon=antigravity
 Terminal=false
 Type=Application
 Categories=Development;IDE;
@@ -605,7 +605,7 @@ X-KDE-Priority=TopLevel
 Name=Abrir con Antigravity IDE
 Name[es]=Abrir con Antigravity IDE
 Name[en]=Open in Antigravity IDE
-Icon=antigravity-ide
+Icon=antigravity
 Exec=antigravity-ide "%f"
 KIO_SYS
 	chmod 0644 "$kio_sys_file"
