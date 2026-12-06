@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# python.sh - Verificación de Python Nativo (Omarchy 4.5) y Gestor 'uv' vía Mise
-# Omarchy 4.5 Workstation | Escritorio: Hyprland (Wayland)
+# python.sh - Verificación de Python Nativo (Omarchy 4.6) y Gestor 'uv'
+# Omarchy 4.6 Workstation | Escritorio: Hyprland (Wayland)
 # Hardware: HP ProBook 455 G10 | AMD Ryzen 7 7730U (Zen 3, 8C/16T) | 32 GB RAM
 # ==============================================================================
 # Principios de Diseño:
@@ -91,7 +91,9 @@ get_mise_bin() {
 }
 
 get_uv_bin() {
-    if [ -x "$USER_HOME/.local/share/mise/shims/uv" ]; then
+    if [ -x "/usr/bin/uv" ]; then
+        echo "/usr/bin/uv"
+    elif [ -x "$USER_HOME/.local/share/mise/shims/uv" ]; then
         echo "$USER_HOME/.local/share/mise/shims/uv"
     elif command -v uv &>/dev/null; then
         command -v uv
@@ -103,7 +105,9 @@ get_uv_bin() {
 }
 
 get_uvx_bin() {
-    if [ -x "$USER_HOME/.local/share/mise/shims/uvx" ]; then
+    if [ -x "/usr/bin/uvx" ]; then
+        echo "/usr/bin/uvx"
+    elif [ -x "$USER_HOME/.local/share/mise/shims/uvx" ]; then
         echo "$USER_HOME/.local/share/mise/shims/uvx"
     elif command -v uvx &>/dev/null; then
         command -v uvx
@@ -119,7 +123,7 @@ get_uvx_bin() {
 # ------------------------------------------------------------------------------
 show_help() {
     cat <<EOF
-🐍 Gestor de Entorno Python & Gestor 'uv' - Omarchy 4.5 Workstation
+🐍 Gestor de Entorno Python & Gestor 'uv' - Omarchy 4.6 Workstation
    Hardware: AMD Ryzen 7 7730U (16 hilos) | 32 GB RAM | NVMe | Hyprland (Wayland)
 
 Filosofía de Aislamiento (PEP 668):
@@ -144,7 +148,7 @@ EOF
 
 show_status() {
     echo -e "${CYAN}=================================================================${NC}"
-    echo -e "${BOLD}🔍 DIAGNÓSTICO DEL ENTORNO PYTHON (NATIVO OMARCHY 4.5 + GESTOR UV)${NC}"
+    echo -e "${BOLD}🔍 DIAGNÓSTICO DEL ENTORNO PYTHON (NATIVO OMARCHY 4.6 + GESTOR UV)${NC}"
     echo -e "${CYAN}=================================================================${NC}"
 
     local py_bin py_ver py_pkg venv_status pip_status mise_py uv_status uvx_status
@@ -193,7 +197,7 @@ show_status() {
         uvx_status="${RED}❌ No instalado${NC}"
     fi
 
-    echo -e "${BOLD}1. Python Nativo del Sistema (Omarchy 4.5):${NC}"
+    echo -e "${BOLD}1. Python Nativo del Sistema (Omarchy 4.6):${NC}"
     echo -e "  • Binario ejecutable:    $py_bin"
     echo -e "  • Versión activa:        ${CYAN}$py_ver${NC}"
     echo -e "  • Paquete Pacman:        $py_pkg"
@@ -226,6 +230,11 @@ show_status() {
 # ------------------------------------------------------------------------------
 update_uv() {
     log_step "Actualizando gestor 'uv' y 'uvx'..."
+    if [ -x "/usr/bin/uv" ] && pacman -Q uv &>/dev/null; then
+        log_ok "'uv' está gestionado nativamente por Omarchy 4.6 vía Pacman (/usr/bin/uv). Se actualiza con: sudo pacman -Syu"
+        return 0
+    fi
+
     local mise_cmd
     mise_cmd=$(get_mise_bin)
 
@@ -247,6 +256,11 @@ update_uv() {
 }
 
 ensure_mise_and_uv() {
+    if [ -x "/usr/bin/uv" ] && pacman -Q uv &>/dev/null; then
+        log_ok "'uv' nativo de Omarchy 4.6 ya está disponible (/usr/bin/uv). Sin duplicados en Mise."
+        return 0
+    fi
+
     local mise_cmd
     mise_cmd=$(get_mise_bin)
 
@@ -291,7 +305,7 @@ case "${1:-}" in
 esac
 
 echo -e "${CYAN}=================================================================${NC}"
-echo -e "${BOLD}🐍 Configurando Python Nativo de Omarchy 4.5 y Gestor 'uv' (Mise)${NC}"
+echo -e "${BOLD}🐍 Configurando Python Nativo de Omarchy 4.6 y Gestor 'uv'${NC}"
 echo -e "   Hardware: AMD Ryzen 7 7730U (16T) | 32GB RAM | Omarchy Workstation"
 echo -e "${CYAN}=================================================================${NC}"
 
@@ -346,14 +360,14 @@ run_as_user mkdir -p "$ENV_DIR" "$BASHRC_D" "$BASH_COMPLETIONS_DIR"
 
 # 9.1. Integración con sesión gráfica Hyprland (systemd user)
 cat << 'EOF' | run_as_user tee "$ENV_DIR/10-python.conf" > /dev/null
-# Integración de Python & uv para Wayland / Hyprland (Omarchy 4.5)
+# Integración de Python & uv para Wayland / Hyprland (Omarchy 4.6)
 PYTHONUNBUFFERED=1
 UV_LINK_MODE=copy
 EOF
 
 # 9.2. Shell Bash
 cat << 'EOF' | run_as_user tee "$BASHRC_D/python.sh" > /dev/null
-# Python & uv Environment Settings (Omarchy 4.5)
+# Python & uv Environment Settings (Omarchy 4.6)
 export PYTHONUNBUFFERED=1
 export UV_LINK_MODE=copy
 EOF
@@ -363,7 +377,7 @@ if [ -f "$USER_HOME/.zshrc" ] || [ -d "$USER_HOME/.zshrc.d" ]; then
     ZSHRC_D="$USER_HOME/.zshrc.d"
     run_as_user mkdir -p "$ZSHRC_D"
     cat << 'EOF' | run_as_user tee "$ZSHRC_D/python.zsh" > /dev/null
-# Python & uv Environment Settings (Omarchy 4.5)
+# Python & uv Environment Settings (Omarchy 4.6)
 export PYTHONUNBUFFERED=1
 export UV_LINK_MODE=copy
 EOF
@@ -409,7 +423,7 @@ if [ -n "$UV_BIN" ] && [ -x "$UV_BIN" ]; then
 fi
 
 echo -e "${CYAN}=================================================================${NC}"
-echo -e "${GREEN}${BOLD}✅ Entorno Python & uv listo para Omarchy 4.5 y Hyprland:${NC}"
+echo -e "${GREEN}${BOLD}✅ Entorno Python & uv listo para Omarchy 4.6 y Hyprland:${NC}"
 echo -e "  • Python Sistema: ${CYAN}$PYTHON_VER${NC} (/usr/bin/python3 nativo)"
 echo -e "  • Gestor uv:      ${GREEN}$UV_VER${NC} (gestión per-project en espacio de usuario)"
 echo -e "  • Optimización:   UV_LINK_MODE=copy | MAKEFLAGS=\"-j$NPROC\" (AMD Ryzen 7 7730U)"

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ==============================================================================
 # python-uv-init.sh - Generador Profesional de Proyectos Python Aislados con 'uv'
-# Optimizado para CachyOS Workstation (GNOME Shell Wayland / PEP 668)
+# Optimizado para Omarchy 4.6 Workstation (Hyprland Wayland / PEP 668)
 # Hardware: HP ProBook 455 G10 | AMD Ryzen 7 7730U (8C/16T) | 32 GB RAM | NVMe
 # ==============================================================================
 # Principios de Diseño:
@@ -75,7 +75,7 @@ fi
 # ------------------------------------------------------------------------------
 show_help() {
     cat <<EOF
-🚀 Inicializador de Proyectos Python con 'uv' - CachyOS Workstation
+🚀 Inicializador de Proyectos Python con 'uv' - Omarchy 4.6 Workstation
    Hardware: AMD Ryzen 7 7730U (16T) | 32GB RAM | NVMe Kioxia | Wayland
 
 Uso:

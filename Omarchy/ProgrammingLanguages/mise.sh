@@ -1,15 +1,14 @@
 #!/usr/bin/env bash
 # ==============================================================================
 # mise.sh - Optimizador, Integrador y Diagnóstico de Mise (Runtime Manager)
-# Sistema: Omarchy 4.5 Workstation (Arch Linux) | Escritorio: Hyprland (Wayland)
+# Sistema: Omarchy 4.6 Workstation (Arch Linux) | Escritorio: Hyprland (Wayland)
 # Hardware: HP ProBook 455 G10 | AMD Ryzen 7 7730U (Zen 3, 8C/16T) | 32 GB RAM
 # ==============================================================================
 # Características de Alto Rendimiento:
-# - Detección nativa de Mise preinstalado en el sistema (/usr/bin/mise vía Pacman).
-# - Despliegue idempotente y configuración en espacio de usuario (~/.config/mise/config.toml).
-# - Optimización multinúcleo para AMD Ryzen 7 7730U (jobs = 16).
-# - Despliegue de shims y activación nativa en Bash (~/.bashrc.d) y Zsh (~/.zshrc.d).
-# - Integración nativa con la sesión gráfica Wayland de Hyprland (~/.config/environment.d).
+# - Detección nativa de Mise preinstalado en Omarchy 4.6 (/usr/bin/mise vía mise-bin)
+#   y su integración oficial (/usr/share/omarchy/default/bash/init y env-bootstrap).
+# - No sobreescribe environment.d ni ~/.bashrc.d cuando Omarchy gestiona los shims.
+# - Optimización multinúcleo en ~/.config/mise/config.toml (jobs = 16).
 # - Generación automática de autocompletados nativos para Bash y Zsh.
 # - Diagnóstico integral del gestor, herramientas, shims y salud ('mise doctor' con --status).
 # - Comandos CLI: --status / -s, --update / -u, --help / -h.
@@ -86,20 +85,24 @@ get_mise_bin() {
 # 3. AYUDA Y ESTADO
 # ------------------------------------------------------------------------------
 show_help() {
-    echo -e "${BOLD}⚡ Gestor de Runtimes Mise - Omarchy 4.5 Workstation${NC}"
+    echo -e "${BOLD}⚡ Gestor de Runtimes Mise - Omarchy 4.6 Workstation${NC}"
     echo -e "Hardware: AMD Ryzen 7 7730U (${NPROC} hilos) | Hyprland (Wayland)"
     echo ""
     echo -e "${BOLD}Uso:${NC}"
     echo -e "  $0 [OPCIÓN]"
     echo ""
     echo -e "${BOLD}Opciones:${NC}"
-    echo -e "  (sin argumentos)    Verifica Mise (preinstalado en Omarchy o espacio de usuario),"
-    echo -e "                      optimiza hilos (-j$NPROC), configura shims e integración con"
-    echo -e "                      Hyprland, Bash y Zsh."
+    echo -e "  (sin argumentos)    Verifica Mise (preinstalado en Omarchy 4.6 vía mise-bin),"
+    echo -e "                      optimiza hilos (jobs = $NPROC) en config.toml y genera"
+    echo -e "                      autocompletados nativos sin duplicar la integración de Omarchy."
     echo -e "  -s, --status        Muestra diagnóstico detallado del estado de Mise, herramientas,"
     echo -e "                      shims y diagnóstico de integridad ('mise doctor')."
     echo -e "  -u, --update        Actualiza herramientas gestionadas en Mise y shims."
     echo -e "  -h, --help          Muestra este mensaje de ayuda."
+}
+
+is_omarchy_native_mise() {
+    [ -f "/usr/share/omarchy/default/bash/init" ] && [ -f "/usr/share/omarchy/default/bash/env-bootstrap" ]
 }
 
 show_status() {
@@ -107,7 +110,7 @@ show_status() {
     mise_cmd=$(get_mise_bin)
 
     echo -e "${CYAN}=================================================================${NC}"
-    echo -e "${BOLD}🔍 DIAGNÓSTICO DE MISE (RUNTIME MANAGER) - OMARCHY 4.5${NC}"
+    echo -e "${BOLD}🔍 DIAGNÓSTICO DE MISE (RUNTIME MANAGER) - OMARCHY 4.6${NC}"
     echo -e "   Hardware: AMD Ryzen 7 7730U (${NPROC} hilos) | Hyprland (Wayland)"
     echo -e "${CYAN}=================================================================${NC}"
 
@@ -132,11 +135,15 @@ show_status() {
     echo -e "• ${BOLD}Directorio Shims:${NC}      $([ -d "$shims_dir" ] && echo -e "${GREEN}✅ Activo ($shims_dir)${NC}" || echo -e "${YELLOW}ℹ️ No inicializado aún${NC}")"
     echo -e "• ${BOLD}Configuración Global:${NC}  $([ -f "$config_dir/config.toml" ] && echo -e "${GREEN}✅ Configurado ($config_dir/config.toml)${NC}" || echo -e "${YELLOW}ℹ️ Por defecto / Sin config.toml manual${NC}")"
 
-    local env_d_file="$USER_HOME/.config/environment.d/10-mise.conf"
-    echo -e "• ${BOLD}Hyprland environment.d:${NC} $([ -f "$env_d_file" ] && echo -e "${GREEN}✅ Activo ($env_d_file)${NC}" || echo -e "${RED}❌ Ausente${NC}")"
-
-    local bashrc_d_file="$USER_HOME/.bashrc.d/mise.sh"
-    echo -e "• ${BOLD}Shell Bash (~/.bashrc.d):${NC} $([ -f "$bashrc_d_file" ] && echo -e "${GREEN}✅ Activo ($bashrc_d_file)${NC}" || echo -e "${RED}❌ Ausente${NC}")"
+    if is_omarchy_native_mise; then
+        echo -e "• ${BOLD}Integración Omarchy 4.6:${NC} ${GREEN}✅ Nativa (env-bootstrap + default/bash/init + uwsm)${NC}"
+        [ -f "/etc/mise/conf.d/omarchy.toml" ] && echo -e "• ${BOLD}Config. Sistema Mise:${NC}  ${GREEN}✅ /etc/mise/conf.d/omarchy.toml${NC}"
+    else
+        local env_d_file="$USER_HOME/.config/environment.d/10-mise.conf"
+        echo -e "• ${BOLD}Hyprland environment.d:${NC} $([ -f "$env_d_file" ] && echo -e "${GREEN}✅ Activo ($env_d_file)${NC}" || echo -e "${RED}❌ Ausente${NC}")"
+        local bashrc_d_file="$USER_HOME/.bashrc.d/mise.sh"
+        echo -e "• ${BOLD}Shell Bash (~/.bashrc.d):${NC} $([ -f "$bashrc_d_file" ] && echo -e "${GREEN}✅ Activo ($bashrc_d_file)${NC}" || echo -e "${RED}❌ Ausente${NC}")"
+    fi
 
     if [ -f "$USER_HOME/.zshrc" ] || [ -d "$USER_HOME/.zshrc.d" ]; then
         local zshrc_d_file="$USER_HOME/.zshrc.d/mise.zsh"
@@ -217,7 +224,7 @@ configure_mise_hardware() {
     if [ ! -f "$config_file" ]; then
         cat <<EOF | run_as_user tee "$config_file" > /dev/null
 # ==============================================================================
-# Mise Configuration - Omarchy 4.5 Workstation (Hyprland Wayland)
+# Mise Configuration - Omarchy 4.6 Workstation (Hyprland Wayland)
 # Hardware: AMD Ryzen 7 7730U (8C/16T) | 32 GB RAM | SSD NVMe Kioxia
 # ==============================================================================
 
@@ -264,21 +271,28 @@ configure_environment() {
 
     log_step "Configurando integración con Hyprland, Bash y Zsh..."
 
-    local env_dir="$USER_HOME/.config/environment.d"
-    local bashrc_d="$USER_HOME/.bashrc.d"
     local bash_comp_dir="$USER_HOME/.local/share/bash-completion/completions"
+    run_as_user mkdir -p "$bash_comp_dir"
 
-    run_as_user mkdir -p "$env_dir" "$bashrc_d" "$bash_comp_dir"
+    if is_omarchy_native_mise; then
+        # Omarchy 4.6 ya gestiona PATH/shims en env-bootstrap + uwsm (respetando agent-accounts/bin)
+        # y activa mise en /usr/share/omarchy/default/bash/init.
+        rm -f "$USER_HOME/.config/environment.d/10-mise.conf" "$USER_HOME/.bashrc.d/mise.sh"
+        log_ok "Integración Bash y Hyprland delegada al soporte nativo de Omarchy 4.6."
+    else
+        local env_dir="$USER_HOME/.config/environment.d"
+        local bashrc_d="$USER_HOME/.bashrc.d"
+        run_as_user mkdir -p "$env_dir" "$bashrc_d"
 
-    # 6.1. Sesión gráfica Wayland / Hyprland (systemd --user)
-    cat << 'EOF' | run_as_user tee "$env_dir/10-mise.conf" > /dev/null
-# Mise Runtime Manager Environment (Omarchy 4.5 - Hyprland Wayland)
+        # 6.1. Sesión gráfica Wayland / Hyprland (systemd --user)
+        cat << 'EOF' | run_as_user tee "$env_dir/10-mise.conf" > /dev/null
+# Mise Runtime Manager Environment (Omarchy - Hyprland Wayland)
 PATH=${HOME}/.local/share/mise/shims:${HOME}/.local/bin:${PATH}
 EOF
 
-    # 6.2. Shell Bash (~/.bashrc.d/mise.sh)
-    cat << 'EOF' | run_as_user tee "$bashrc_d/mise.sh" > /dev/null
-# Mise Runtime Manager Environment (Bash - Omarchy 4.5)
+        # 6.2. Shell Bash (~/.bashrc.d/mise.sh)
+        cat << 'EOF' | run_as_user tee "$bashrc_d/mise.sh" > /dev/null
+# Mise Runtime Manager Environment (Bash - Omarchy)
 if [ -d "$HOME/.local/bin" ] && [[ ":$PATH:" != *":$HOME/.local/bin:"* ]]; then
     export PATH="$HOME/.local/bin:$PATH"
 fi
@@ -293,6 +307,7 @@ elif [ -x "$HOME/.local/bin/mise" ]; then
     eval "$("$HOME/.local/bin/mise" activate bash --shims)"
 fi
 EOF
+    fi
 
     # 6.3. Shell Zsh (~/.zshrc.d/mise.zsh si existe ~/.zshrc)
     if [ -f "$USER_HOME/.zshrc" ] || [ -d "$USER_HOME/.zshrc.d" ]; then
@@ -380,7 +395,7 @@ case "${1:-}" in
         ;;
     "")
         echo -e "${CYAN}=================================================================${NC}"
-        echo -e "${BOLD}⚡ CONFIGURACIÓN DE MISE (RUNTIME MANAGER) - OMARCHY 4.5${NC}"
+        echo -e "${BOLD}⚡ CONFIGURACIÓN DE MISE (RUNTIME MANAGER) - OMARCHY 4.6${NC}"
         echo -e "   Hardware: AMD Ryzen 7 7730U (${NPROC} hilos) | Hyprland (Wayland)"
         echo -e "${CYAN}=================================================================${NC}"
         install_mise
@@ -389,7 +404,7 @@ case "${1:-}" in
         echo ""
         show_status
         echo -e "${BOLD}=================================================================${NC}"
-        echo -e "${GREEN}✅ Mise está listo para su uso en Omarchy 4.5 Workstation y Hyprland.${NC}"
+        echo -e "${GREEN}✅ Mise está listo para su uso en Omarchy 4.6 Workstation y Hyprland.${NC}"
         echo -e "💡 Abre una nueva terminal o ejecuta: ${CYAN}source ~/.bashrc${NC}"
         echo -e "${BOLD}=================================================================${NC}"
         ;;

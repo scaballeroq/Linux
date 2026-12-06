@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# rust.sh - Instalación, Optimización y Diagnóstico de Rust en Omarchy 4.5
-# Sistema: Omarchy 4.5 Workstation (Arch Linux) | Escritorio: Hyprland (Wayland)
+# rust.sh - Instalación, Optimización y Diagnóstico de Rust en Omarchy 4.6
+# Sistema: Omarchy 4.6 Workstation (Arch Linux) | Escritorio: Hyprland (Wayland)
 # Hardware: HP ProBook 455 G10 | AMD Ryzen 7 7730U (Zen 3, 8C/16T) | 32 GB RAM | NVMe
 # ==============================================================================
 # Características de Alto Rendimiento:
@@ -98,7 +98,7 @@ check_pkg() {
 # ------------------------------------------------------------------------------
 show_help() {
     cat <<EOF
-🦀 Instalador, Optimizador y Diagnóstico de Rust - Omarchy 4.5 Workstation
+🦀 Instalador, Optimizador y Diagnóstico de Rust - Omarchy 4.6 Workstation
    Hardware: AMD Ryzen 7 7730U (16 hilos) | 32 GB RAM | NVMe | Hyprland (Wayland)
 
 Uso:
@@ -128,7 +128,7 @@ EOF
 
 show_status() {
     echo "================================================================="
-    echo "🔍 ESTADO DEL ENTORNO RUST - OMARCHY 4.5 WORKSTATION"
+    echo "🔍 ESTADO DEL ENTORNO RUST - OMARCHY 4.6 WORKSTATION"
     echo "   AMD Ryzen 7 7730U (16 hilos) | 32 GB RAM | NVMe | Hyprland"
     echo "================================================================="
 
@@ -318,7 +318,7 @@ configure_cargo_optimizations() {
 
     cat <<EOF > "$temp_config"
 # ==============================================================================
-# Cargo Configuration - Omarchy 4.5 Workstation
+# Cargo Configuration - Omarchy 4.6 Workstation
 # Hardware: AMD Ryzen 7 7730U (Zen 3, 16 hilos) | 32 GB RAM | NVMe Kioxia
 # ==============================================================================
 
@@ -445,7 +445,7 @@ EOF
 
     # 8.2. Shell Bash modular (~/.bashrc.d/rust.sh)
     cat <<EOF | run_as_user tee "$bashrc_d/rust.sh" > /dev/null
-# Rust & Cargo Environment - Omarchy 4.5 Workstation (AMD Ryzen 7 7730U)
+# Rust & Cargo Environment - Omarchy 4.6 Workstation (AMD Ryzen 7 7730U)
 export CARGO_HOME="$CARGO_HOME"
 export RUSTUP_HOME="$RUSTUP_HOME"
 export CARGO_BUILD_JOBS=$NPROC
@@ -462,7 +462,7 @@ EOF
     # 8.3. Shell Zsh modular (~/.zshrc.d/rust.zsh si existe)
     if [ -f "$USER_HOME/.zshrc" ] || [ -d "$USER_HOME/.zshrc.d" ]; then
         cat <<EOF | run_as_user tee "$zshrc_d/rust.zsh" > /dev/null
-# Rust & Cargo Environment - Omarchy 4.5 Workstation (AMD Ryzen 7 7730U)
+# Rust & Cargo Environment - Omarchy 4.6 Workstation (AMD Ryzen 7 7730U)
 export CARGO_HOME="$CARGO_HOME"
 export RUSTUP_HOME="$RUSTUP_HOME"
 export CARGO_BUILD_JOBS=$NPROC
@@ -572,7 +572,7 @@ case "${1:-}" in
         ;;
     "")
         echo "================================================================="
-        echo "🦀 INSTALACIÓN Y OPTIMIZACIÓN DE RUST - OMARCHY 4.5 WORKSTATION"
+        echo "🦀 INSTALACIÓN Y OPTIMIZACIÓN DE RUST - OMARCHY 4.6 WORKSTATION"
         echo "   Hardware: AMD Ryzen 7 7730U (16 hilos) | 32 GB RAM | Hyprland"
         echo "================================================================="
         install_system_deps
@@ -582,7 +582,7 @@ case "${1:-}" in
         echo ""
         show_status
         echo "================================================================="
-        echo -e "${GREEN}✅ Rust ha sido configurado y optimizado con éxito para Omarchy 4.5.${NC}"
+        echo -e "${GREEN}✅ Rust ha sido configurado y optimizado con éxito para Omarchy 4.6.${NC}"
         echo -e "💡 Para cargar el entorno de inmediato, ejecuta: ${CYAN}source ~/.bashrc${NC}"
         echo "================================================================="
         ;;

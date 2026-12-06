@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ==============================================================================
 # nodejs.sh - Instalación, Optimización y Diagnóstico de Node.js (LTS) vía Mise
-# Sistema: Omarchy 4.5 Workstation (Arch Linux) | Escritorio: Hyprland (Wayland)
+# Sistema: Omarchy 4.6 Workstation (Arch Linux) | Escritorio: Hyprland (Wayland)
 # Hardware: HP ProBook 455 G10 | AMD Ryzen 7 7730U (Zen 3, 8C/16T) | 32 GB RAM
 # ==============================================================================
 # Características de Alto Rendimiento:
@@ -104,7 +104,7 @@ run_mise() {
 # 3. AYUDA Y ESTADO
 # ------------------------------------------------------------------------------
 show_help() {
-    echo -e "${BOLD}🟢 Instalador y Optimizador de Node.js (LTS) - Omarchy 4.5 Workstation (Mise)${NC}"
+    echo -e "${BOLD}🟢 Instalador y Optimizador de Node.js (LTS) - Omarchy 4.6 Workstation (Mise)${NC}"
     echo -e "Hardware: AMD Ryzen 7 7730U (${NPROC} hilos) | Hyprland (Wayland)"
     echo ""
     echo -e "${BOLD}Filosofía de Coexistencia:${NC}"
@@ -127,7 +127,7 @@ show_help() {
 
 show_status() {
     echo -e "${CYAN}=================================================================${NC}"
-    echo -e "${BOLD}🔍 DIAGNÓSTICO DE NODE.JS & GESTORES DE PAQUETES (OMARCHY 4.5)${NC}"
+    echo -e "${BOLD}🔍 DIAGNÓSTICO DE NODE.JS & GESTORES DE PAQUETES (OMARCHY 4.6)${NC}"
     echo -e "   Hardware: AMD Ryzen 7 7730U (${NPROC} hilos) | Hyprland (Wayland)"
     echo -e "${CYAN}=================================================================${NC}"
 
@@ -348,7 +348,7 @@ EOF
 
     # 9.2. Shell Bash (~/.bashrc.d/nodejs.sh)
     cat << EOF | run_as_user tee "$bashrc_d/nodejs.sh" > /dev/null
-# Node.js & npm/pnpm Multithreaded Build Settings (Omarchy 4.5 - AMD Ryzen 7 7730U)
+# Node.js & npm/pnpm Multithreaded Build Settings (Omarchy 4.6 - AMD Ryzen 7 7730U)
 export MAKEFLAGS="-j$NPROC"
 export JOBS="$NPROC"
 export npm_config_jobs="$NPROC"
@@ -360,7 +360,7 @@ EOF
         local zshrc_d="$USER_HOME/.zshrc.d"
         run_as_user mkdir -p "$zshrc_d"
         cat << EOF | run_as_user tee "$zshrc_d/nodejs.zsh" > /dev/null
-# Node.js & npm/pnpm Multithreaded Build Settings (Omarchy 4.5 - AMD Ryzen 7 7730U)
+# Node.js & npm/pnpm Multithreaded Build Settings (Omarchy 4.6 - AMD Ryzen 7 7730U)
 export MAKEFLAGS="-j$NPROC"
 export JOBS="$NPROC"
 export npm_config_jobs="$NPROC"
@@ -418,7 +418,7 @@ case "${1:-}" in
         ;;
     "")
         echo -e "${CYAN}=================================================================${NC}"
-        echo -e "${BOLD}🟢 CONFIGURACIÓN DE NODE.JS LTS & PNPM - OMARCHY 4.5 WORKSTATION${NC}"
+        echo -e "${BOLD}🟢 CONFIGURACIÓN DE NODE.JS LTS & PNPM - OMARCHY 4.6 WORKSTATION${NC}"
         echo -e "   Hardware: AMD Ryzen 7 7730U (${NPROC} hilos) | Hyprland (Wayland)"
         echo -e "${CYAN}=================================================================${NC}"
         ensure_native_build_deps
@@ -429,7 +429,7 @@ case "${1:-}" in
         echo ""
         show_status
         echo -e "${BOLD}=================================================================${NC}"
-        echo -e "${GREEN}✅ Node.js LTS y pnpm configurados con éxito para Omarchy 4.5.${NC}"
+        echo -e "${GREEN}✅ Node.js LTS y pnpm configurados con éxito para Omarchy 4.6.${NC}"
         echo -e "💡 Abre una nueva terminal o ejecuta: ${CYAN}source ~/.bashrc${NC}"
         echo -e "${BOLD}=================================================================${NC}"
         ;;

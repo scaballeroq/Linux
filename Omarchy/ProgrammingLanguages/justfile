@@ -1,10 +1,17 @@
-# ProgrammingLanguages Sub-Justfile - CachyOS Workstation
+# ProgrammingLanguages Sub-Justfile - Omarchy 4.6 Workstation
 
-# Instalar todos los lenguajes y runtimes
-languages: mise node python rust dotnet java angular
-    @echo "✅ Todos los lenguajes han sido instalados correctamente."
+# Instalar/configurar todos los lenguajes disponibles
+languages: node python rust
+    @echo "✅ Lenguajes configurados correctamente."
 
-# Gestor de versiones Mise
+# Diagnóstico de estado de runtimes y lenguajes
+status:
+    ./mise.sh --status
+    ./nodejs.sh --status
+    ./python.sh --status
+    ./rust.sh --status
+
+# Optimizador y diagnóstico de Mise (preinstalado en Omarchy 4.6)
 mise:
     ./mise.sh
 
@@ -12,7 +19,7 @@ mise:
 node:
     ./nodejs.sh
 
-# Python con UV package manager
+# Python nativo + uv
 python:
     ./python.sh
 
@@ -31,15 +38,3 @@ rust-status:
 # Actualización de Rust
 rust-update:
     ./rust.sh --update
-
-# .NET SDK
-dotnet:
-    ./dotnet.sh
-
-# OpenJDK Java LTS
-java:
-    ./java.sh
-
-# Angular CLI
-angular:
-    ./angular.sh
