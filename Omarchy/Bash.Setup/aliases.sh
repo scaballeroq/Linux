@@ -8,8 +8,7 @@
 # -----------------------------------------------------------------------------
 alias ~='cd ~'
 alias repos='cd ~/Work'
-alias omarchy-dir='cd ~/Work/Linux/Omarchy'
-alias linux-dir='cd ~/Work/Linux'
+alias omarchy='cd ~/Work/Linux/Omarchy'
 
 # -----------------------------------------------------------------------------
 # 2. LISTADO DE ARCHIVOS (ls / eza)
