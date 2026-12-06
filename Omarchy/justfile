@@ -7,7 +7,7 @@ default:
     @just --list
 
 # Instala todo el entorno por defecto
-setup-all: fstrim security fonts bash-setup virtualization mise cockpit ides git-setup languages yt-dlp fastfetch
+setup-all: fstrim security fonts bash-setup virtualization mise cockpit ides languages yt-dlp fastfetch
     @echo "🚀 Entorno completo de Omarchy 4.6 configurado. Por favor, reinicia el sistema."
 
 # =============================================================================
@@ -89,15 +89,6 @@ virtualization:
 # Administración Web (Cockpit)
 cockpit:
     ./Setup/cockpit.sh
-
-# =============================================================================
-# CONTROL DE VERSIONES
-# =============================================================================
-
-# Git, Delta, Lazygit, GH CLI
-git-setup:
-    ./Git/git.sh
-    ./Git/github-cli.sh
 
 # =============================================================================
 # GESTORES DE RUNTIMES
@@ -210,7 +201,15 @@ steam:
 # DOCKER & LAZYDOCKER
 # =============================================================================
 
-# Configuración y permisos de Docker y Lazydocker (preinstalados en Omarchy)
+# Instalación de Lazydocker y configuración inicial
+lazydocker-install:
+    ./Docker/install/lazydocker.sh
+
+# Diagnóstico de Lazydocker y sockets de contenedores
+lazydocker-status:
+    ./Docker/install/lazydocker.sh --status
+
+# Configuración y permisos de Docker (preinstalado en Omarchy)
 docker-setup:
     ./Docker/install/docker-setup.sh
 
