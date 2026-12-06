@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# cockpit.sh - Consola Web Cockpit Optimizada para Omarchy Workstation
-# Sistema: Arch Linux / Omarchy (Hyprland Wayland + Pacman / Paru)
+# cockpit.sh - Consola Web Cockpit Optimizada para Omarchy 4.6
+# Sistema: Arch Linux / Omarchy 4.6 (Hyprland Wayland + Pacman / Yay)
 # Hardware: HP ProBook 455 G10 (AMD Ryzen 7 7730U / Radeon Vega 8 / 32 GB RAM DDR4)
 # Almacenamiento: SSD NVMe Kioxia KBG50ZNV512G 512 GB / ZRAM Swap
 # ==============================================================================
@@ -18,7 +18,7 @@
 #     * Desconexión por inactividad (/etc/cockpit/cockpit.conf -> IdleTimeout = 15 min).
 #     * Restricción y seguridad de orígenes HTTP/HTTPS (Origins / MaxStartups / LoginTitle).
 #   - Integración con Podman Rootless (podman.socket de usuario y persistencia linger).
-#   - Reglas automáticas en Firewalld exclusivo (puerto 9090 TCP en zona activa).
+#   - Reglas automáticas en cortafuegos (UFW nativo en Omarchy / Firewalld puerto 9090 TCP).
 #   - Integración Hyprland Wayland: acceso directo .desktop con actualización de caché.
 #   - Diagnóstico O(1) de solo lectura sin elevación forzada de sudo (--status).
 # ==============================================================================
@@ -89,6 +89,23 @@ is_pkg_installed() {
     pacman -Q "$1" >/dev/null 2>&1
 }
 
+get_omarchy_version() {
+    if command -v omarchy-version >/dev/null 2>&1; then
+        omarchy-version 2>/dev/null || echo "4.6"
+    elif [ -f /usr/share/omarchy/version ]; then
+        cat /usr/share/omarchy/version 2>/dev/null || echo "4.6"
+    else
+        echo "4.6"
+    fi
+}
+
+notify_omarchy() {
+    local msg="$1"
+    if command -v omarchy-notification-send >/dev/null 2>&1; then
+        run_as_user omarchy-notification-send "$msg" >/dev/null 2>&1 || true
+    fi
+}
+
 get_aur_helper() {
     if command -v paru &>/dev/null; then
         echo "paru"
@@ -148,14 +165,19 @@ install_cockpit() {
         require_root
         log_info "Instalando paquetes faltantes (${missing[*]}):"
         if ! $SUDO pacman -S --needed --noconfirm "${missing[@]}"; then
-            log_warn "Pacman reportó advertencias o faltan paquetes en repositorios oficiales..."
-            local aur_helper
-            aur_helper=$(get_aur_helper)
-            if [ -n "$aur_helper" ]; then
-                log_info "Intentando resolver paquetes restantes mediante $aur_helper..."
-                run_as_user "$aur_helper" -S --needed --noconfirm "${missing[@]}" || true
-            else
-                log_warn "Helper AUR (paru/yay) no detectado. Si algún paquete no se instaló, revisa pacman.conf."
+            local still_missing=()
+            for pkg in "${missing[@]}"; do
+                is_pkg_installed "$pkg" || still_missing+=("$pkg")
+            done
+            if [ ${#still_missing[@]} -gt 0 ]; then
+                log_warn "Faltan paquetes en repositorios oficiales (${still_missing[*]}). Intentando vía AUR..."
+                local aur_helper
+                aur_helper=$(get_aur_helper)
+                if [ -n "$aur_helper" ]; then
+                    run_as_user "$aur_helper" -S --needed --noconfirm "${still_missing[@]}" || true
+                else
+                    log_warn "Helper AUR (paru/yay) no detectado. Revisa pacman.conf o instala manualmente: ${still_missing[*]}"
+                fi
             fi
         fi
         log_ok "Paquetes y módulos de Cockpit verificados/instalados exitosamente."
@@ -175,7 +197,7 @@ configure_cockpit_conf() {
 
     local host_ip host_name origins_list
     host_ip=$(get_lan_ip)
-    host_name=$(hostname 2>/dev/null || uname -n 2>/dev/null || echo "cachyos")
+    host_name=$(hostname 2>/dev/null || uname -n 2>/dev/null || echo "omarchy")
 
     # Orígenes autorizados para protección contra Cross-Origin WebSocket Hijacking
     origins_list="https://localhost:9090 https://127.0.0.1:9090 https://[::1]:9090"
@@ -233,7 +255,7 @@ enable_socket() {
 }
 
 # ------------------------------------------------------------------------------
-# 7. CONFIGURACIÓN DE FIREWALLD EXCLUSIVO (REGLA MANDATORIA)
+# 7. CONFIGURACIÓN DE CORTAFUEGOS (UFW / FIREWALLD)
 # ------------------------------------------------------------------------------
 configure_firewall() {
     log_info "[4/6] Configurando reglas de red en cortafuegos (puerto 9090 TCP)..."
@@ -286,7 +308,7 @@ enable_podman_integration() {
 }
 
 # ------------------------------------------------------------------------------
-# 9. ACCESO DIRECTO EN GNOME SHELL WAYLAND
+# 9. ACCESO DIRECTO EN HYPRLAND WAYLAND (OMARCHY 4.6)
 # ------------------------------------------------------------------------------
 create_desktop_entry() {
     log_info "[6/6] Creando acceso directo en el tablero de aplicaciones de Hyprland..."
@@ -307,7 +329,7 @@ Icon=utilities-system-monitor
 Terminal=false
 Type=Application
 Categories=System;Settings;Monitor;HardwareSettings;
-Keywords=cockpit;admin;system;monitor;podman;kvm;storage;nvme;hardware;ryzen;cachyos;
+Keywords=cockpit;admin;system;monitor;podman;kvm;storage;nvme;hardware;ryzen;omarchy;hyprland;
 StartupNotify=true
 EOF
         $SUDO chmod 644 "$desktop_file"
@@ -380,7 +402,9 @@ open_browser() {
         $SUDO systemctl start cockpit.socket
     fi
 
-    if command -v xdg-open &>/dev/null; then
+    if command -v omarchy-launch-browser &>/dev/null; then
+        run_as_user omarchy-launch-browser "$url" &>/dev/null & disown
+    elif command -v xdg-open &>/dev/null; then
         run_as_user xdg-open "$url" &>/dev/null & disown
     elif command -v gio &>/dev/null; then
         run_as_user gio open "$url" &>/dev/null & disown
@@ -424,7 +448,7 @@ show_status() {
     fi
 
     echo -e "${BOLD}=================================================================${NC}"
-    echo -e "${BOLD}${CYAN}🔍 DIAGNÓSTICO DE CONSOLA WEB COCKPIT - OMARCHY WORKSTATION${NC}"
+    echo -e "${BOLD}${CYAN}🔍 DIAGNÓSTICO DE CONSOLA WEB COCKPIT - OMARCHY $(get_omarchy_version)${NC}"
     echo -e "💻 ${BOLD}Hardware:${NC} HP ProBook 455 G10 | AMD Ryzen 7 7730U (8C/16T) | 32 GB RAM"
     echo -e "${BOLD}=================================================================${NC}"
 
@@ -560,14 +584,14 @@ show_status() {
 # ------------------------------------------------------------------------------
 show_help() {
     cat <<EOF
-${BOLD}🌐 Administrador de Consola Web Cockpit - Omarchy Workstation${NC}
+${BOLD}🌐 Administrador de Consola Web Cockpit - Omarchy $(get_omarchy_version)${NC}
 Optimizado para HP ProBook 455 G10 (AMD Ryzen 7 7730U + Hyprland Wayland)
 
 ${BOLD}Uso:${NC}
   $0 [OPCIÓN]
 
 ${BOLD}Opciones de Diagnóstico e Interfaz:${NC}
-  (sin argumentos)       Instala Cockpit y módulos nativos, optimiza cockpit.conf, activa socket y Firewalld.
+  (sin argumentos)       Instala Cockpit y módulos nativos, optimiza cockpit.conf, activa socket y cortafuegos.
   --status, -s           Muestra diagnóstico completo (sin pedir sudo) de socket, módulos y red.
   --open, -o             Abre la interfaz web de Cockpit en el navegador (https://localhost:9090).
   --client, -c           Lanza Cockpit Client (Flatpak o nativo) o el navegador predeterminado.
@@ -578,7 +602,7 @@ ${BOLD}Control de Servicios (requiere privilegios):${NC}
   --start                Inicia e instala cockpit.socket en systemd.
   --stop                 Detiene el socket y servicio de Cockpit (liberando memoria y CPU).
   --restart              Reinicia el socket y servicio de Cockpit.
-  --disable              Deshabilita permanentemente el socket y retira la regla de Firewalld.
+  --disable              Deshabilita permanentemente el socket y retira la regla del cortafuegos.
   --no-install           Aplica configuración, socket y firewall omitiendo la descarga de paquetes Pacman.
   --help, -h             Muestra este mensaje de ayuda.
 
@@ -590,7 +614,7 @@ ${BOLD}Optimizaciones de Hardware para HP ProBook 455 G10:${NC}
   • Podman Rootless: Soporte directo con cockpit-podman vía socket /run/user/$REAL_UID/podman/podman.sock.
   • KVM / Libvirt: Soporte de máquinas virtuales con cockpit-machines y libvirt-dbus.
   • NVMe SMART: Monitoreo de salud y temperatura del SSD NVMe Kioxia KBG50ZNV512G con smartmontools.
-  • Cortafuegos Firewalld: Regla de red exclusiva y permanente en la zona activa (puerto 9090/tcp).
+  • Cortafuegos (UFW/Firewalld): Regla de red permanente en puerto 9090/tcp.
 EOF
 }
 
@@ -665,6 +689,7 @@ case "${1:-}" in
         echo ""
         show_status
         log_ok "Cockpit configurado y optimizado con éxito para esta estación de trabajo."
+        notify_omarchy "Cockpit configurado y activo en https://localhost:9090"
         exit 0
         ;;
     *)

@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# yt-dlp-setup.sh - Instalación, Optimización y Diagnóstico Multimedia yt-dlp
-# Sistema: Omarchy 4.5 ("Quattro RS") / Arch Linux | Escritorio: Hyprland (Wayland)
+# yt-dlp-setup.sh - Optimización, Complementos y Diagnóstico Multimedia yt-dlp
+# Sistema: Omarchy 4.6 / Arch Linux | Escritorio: Hyprland (Wayland)
 # Hardware: HP ProBook 455 G10 (AMD Ryzen 7 7730U / Radeon Vega 8 / 32 GB RAM)
 # ==============================================================================
 # Características:
-# - Despliegue nativo de yt-dlp, FFmpeg, aria2 y librerías de aceleración vía Pacman.
+# - Respeta yt-dlp, FFmpeg y Node.js preinstalados nativamente por Omarchy 4.6.
+# - Instala únicamente los complementos faltantes (aria2, mutagen, curl_cffi, etc.).
 # - Detección y soporte dual de motores JS (Node.js nativo de Omarchy + Deno en Mise).
 # - Aceleración de red con 8 fragmentos concurrentes (8C/16T) y soporte Brotli / curl_cffi.
 # - Configuración global optimizada (~/.config/yt-dlp/config) con detección XDG dinámica.
@@ -19,14 +20,14 @@ set -euo pipefail
 # ------------------------------------------------------------------------------
 # 1. CONSTANTES Y PAQUETES DEL SISTEMA
 # ------------------------------------------------------------------------------
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 CONFIG_DIR_REL=".config/yt-dlp"
 CONFIG_FILE_REL=".config/yt-dlp/config"
 SYSTEM_CONFIG="/etc/yt-dlp.conf"
 
-# Paquetes requeridos y extensiones recomendadas en Omarchy / Arch Linux
-REQUIRED_PACKAGES=(
-    "yt-dlp"
-    "ffmpeg"
+# Complementos recomendados (yt-dlp y ffmpeg ya vienen instalados en Omarchy 4.6)
+EXTRA_PACKAGES=(
     "aria2"
     "python-mutagen"
     "atomicparsley"
@@ -36,6 +37,17 @@ REQUIRED_PACKAGES=(
     "python-brotlicffi"
     "python-websockets"
 )
+REQUIRED_PACKAGES=("yt-dlp" "ffmpeg" "${EXTRA_PACKAGES[@]}")
+
+get_omarchy_version() {
+    if command -v omarchy-version >/dev/null 2>&1; then
+        omarchy-version 2>/dev/null || echo "4.6"
+    elif [ -f /usr/share/omarchy/version ]; then
+        cat /usr/share/omarchy/version 2>/dev/null || echo "4.6"
+    else
+        echo "4.6"
+    fi
+}
 
 # Colores ANSI para terminal
 BOLD=$'\e[1m'
@@ -112,7 +124,9 @@ get_download_dir() {
 notify_desktop() {
     local title="$1"
     local message="$2"
-    if [ -n "${WAYLAND_DISPLAY:-}" ] || [ -n "${DISPLAY:-}" ]; then
+    if command -v omarchy-notification-send &>/dev/null; then
+        run_as_user omarchy-notification-send "$title: $message" >/dev/null 2>&1 || true
+    elif [ -n "${WAYLAND_DISPLAY:-}" ] || [ -n "${DISPLAY:-}" ]; then
         if command -v notify-send &>/dev/null; then
             run_as_user notify-send -a "Omarchy Multimedia" -i "video-x-generic" "$title" "$message" 2>/dev/null || true
         fi
@@ -201,8 +215,10 @@ get_pkg_version_or_status() {
 # 4. DIAGNÓSTICO DETALLADO (--status)
 # ------------------------------------------------------------------------------
 show_status() {
+    local omarchy_ver
+    omarchy_ver=$(get_omarchy_version)
     echo -e "${BOLD}=================================================================${NC}"
-    echo -e "🎬 ${BOLD}DIAGNÓSTICO MULTIMEDIA YT-DLP - OMARCHY 4.5 (\"QUATTRO RS\")${NC}"
+    echo -e "🎬 ${BOLD}DIAGNÓSTICO MULTIMEDIA YT-DLP - OMARCHY ${omarchy_ver}${NC}"
     echo -e "${BOLD}=================================================================${NC}"
 
     echo -e "${CYAN}${BOLD}[1] Herramientas Multimedia Principales:${NC}"
@@ -310,8 +326,10 @@ show_status() {
 
     echo ""
     echo -e "${CYAN}${BOLD}[5] Integración de Shell Wayland (Bash.Setup):${NC}"
-    if [ -f "$USER_HOME/Projects/Linux/Omarchy/Bash.Setup/yt-dlp_aliases.sh" ] || [ -f "$USER_HOME/.bashrc.d/yt-dlp_aliases.sh" ]; then
+    if [ -f "$USER_HOME/.bashrc.d/yt-dlp_aliases.sh" ]; then
         echo -e "  • ${GREEN}✔ Aliases multimedia activos:${NC} ytvideo, ytaudio, ytopus, ytclip (wl-paste), ytplay (MPV VA-API)"
+    elif [ -f "$REPO_ROOT/Bash.Setup/yt-dlp_aliases.sh" ]; then
+        echo -e "  • ${YELLOW}ℹ Aliases disponibles en $REPO_ROOT/Bash.Setup/yt-dlp_aliases.sh${NC}"
     else
         echo -e "  • ${YELLOW}ℹ Aliases disponibles en Bash.Setup/yt-dlp_aliases.sh${NC}"
     fi
@@ -320,16 +338,16 @@ show_status() {
 
 show_help() {
     cat << EOF
-${BOLD}🎬 Gestor y Optimizador Multimedia yt-dlp - Omarchy 4.5 ("Quattro RS")${NC}
+${BOLD}🎬 Gestor y Optimizador Multimedia yt-dlp - Omarchy $(get_omarchy_version)${NC}
 Plataforma: Arch Linux | Hyprland (Wayland) | AMD Ryzen 7 7730U (Vega 8)
 
 Uso:
   $0 [OPCIÓN]
 
 Opciones Principales:
-  (sin argumentos)       Instalación completa de dependencias, Deno en Mise, configuración y diagnóstico.
-  -i, --install          Instala o actualiza paquetes requeridos y complementos Python con Pacman.
-  -c, --config           Genera o regenera ~/.config/yt-dlp/config con optimizaciones para Omarchy 4.5.
+  (sin argumentos)       Instalación de complementos faltantes, Deno en Mise, configuración y diagnóstico.
+  -i, --install          Instala paquetes complementarios faltantes con Pacman (yt-dlp/ffmpeg ya nativos).
+  -c, --config           Genera o regenera ~/.config/yt-dlp/config optimizado para Omarchy $(get_omarchy_version).
   -s, --status           Muestra diagnóstico visual del entorno: yt-dlp, FFmpeg, runtimes JS y librerías.
   -t, --test             Ejecuta prueba de extracción en vivo para validar resolución de desafíos JS.
   -u, --update           Actualiza paquetes con Pacman, actualiza Deno en Mise y limpia la caché.
@@ -382,8 +400,13 @@ setup_deno_mise() {
 }
 
 deploy_config() {
-    local target_download_dir
+    local target_download_dir js_runtimes
     target_download_dir=$(get_download_dir)
+    if [ "$(get_deno_version)" != "No instalado" ]; then
+        js_runtimes="node,deno"
+    else
+        js_runtimes="node"
+    fi
 
     echo -e "${BLUE}⚙️ Desplegando archivo de configuración optimizado en $CONFIG_FILE...${NC}"
     run_as_user mkdir -p "$CONFIG_DIR"
@@ -391,9 +414,9 @@ deploy_config() {
 
     cat << EOF | run_as_user tee "$CONFIG_FILE" > /dev/null
 # =============================================================================
-# CONFIGURACIÓN GLOBAL DE YT-DLP - OMARCHY 4.5 ("QUATTRO RS")
+# CONFIGURACIÓN GLOBAL DE YT-DLP - OMARCHY $(get_omarchy_version)
 # Estación de Trabajo: HP ProBook 455 G10 (AMD Ryzen 7 7730U / Vega 8)
-# Entorno Gráfico: Hyprland (Wayland) | Shell: Kitty / Bash
+# Entorno Gráfico: Hyprland (Wayland)
 # =============================================================================
 
 # Integración y rutas del sistema
@@ -411,7 +434,7 @@ deploy_config() {
 --downloader-args "aria2c:-c -j 8 -x 8 -s 8 -k 1M"
 
 # Motores JavaScript para resolución de desafíos (YouTube n-sig / PO Token)
---js-runtimes node,deno
+--js-runtimes $js_runtimes
 
 # Selección de formatos (hasta 1080p FHD óptimo para triple pantalla 1080p)
 --format "bestvideo[height<=1080]+bestaudio/best[height<=1080]/best"
@@ -484,8 +507,8 @@ update_all() {
     echo -e "${BOLD}🔄 ACTUALIZACIÓN DE YT-DLP Y COMPONENTES MULTIMEDIA${NC}"
     echo -e "${CYAN}=================================================================${NC}"
 
-    echo -e "${BLUE}📦 Actualizando paquetes multimedia vía Pacman...${NC}"
-    $SUDO pacman -S --needed --noconfirm "${REQUIRED_PACKAGES[@]}"
+    echo -e "${BLUE}📦 Sincronizando sistema y paquetes multimedia vía Pacman...${NC}"
+    $SUDO pacman -Syu --needed --noconfirm "${REQUIRED_PACKAGES[@]}"
 
     local mise_cmd
     mise_cmd=$(get_mise_executable)
@@ -529,7 +552,7 @@ case "${1:-}" in
         ;;
     "")
         echo -e "${CYAN}=================================================================${NC}"
-        echo -e "${BOLD}🎬 CONFIGURADOR MULTIMEDIA YT-DLP - OMARCHY 4.5 (\"QUATTRO RS\")${NC}"
+        echo -e "${BOLD}🎬 CONFIGURADOR MULTIMEDIA YT-DLP - OMARCHY $(get_omarchy_version)${NC}"
         echo -e "${CYAN}=================================================================${NC}"
         install_packages
         setup_deno_mise
