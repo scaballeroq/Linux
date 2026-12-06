@@ -1,16 +1,27 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# fonts.sh - Gestión e Instalación de Fuentes Nerd Fonts en Omarchy 4.5+
-# Sistema: Omarchy Workstation | Escritorio: Hyprland (Wayland)
+# fonts.sh - Gestión e Instalación de Fuentes Nerd Fonts en Omarchy 4.6
+# Sistema: Omarchy 4.6 | Escritorio: Hyprland (Wayland)
 # Integración: omarchy install font, omarchy font set, omarchy font list
 # ==============================================================================
 
 set -euo pipefail
 
 # ------------------------------------------------------------------------------
-# 1. CATÁLOGO DE FUENTES COMPATIBLES CON OMARCHY
+# 1. CATÁLOGO DE FUENTES COMPATIBLES CON OMARCHY 4.6
 # ------------------------------------------------------------------------------
 DEFAULT_FONTS=("JetBrainsMono" "FiraCode" "CascadiaCode" "Meslo" "Hack")
+ALL_FONTS=("${DEFAULT_FONTS[@]}" "GeistMono" "VictorMono" "CommitMono" "SourceCodePro")
+
+get_omarchy_version() {
+    if command -v omarchy-version >/dev/null 2>&1; then
+        omarchy-version 2>/dev/null || echo "4.6"
+    elif [ -f /usr/share/omarchy/version ]; then
+        cat /usr/share/omarchy/version 2>/dev/null || echo "4.6"
+    else
+        echo "4.6"
+    fi
+}
 
 get_font_info() {
     local key="$1"
@@ -120,47 +131,64 @@ is_family_active() {
 # 2. ACCIONES
 # ------------------------------------------------------------------------------
 show_status() {
+    local omarchy_ver
+    omarchy_ver=$(get_omarchy_version)
     echo "================================================================="
-    echo "🔤 ESTADO DE FUENTES (Omarchy 4.5 / Hyprland)"
+    echo "🔤 ESTADO DE FUENTES (Omarchy ${omarchy_ver} / Hyprland)"
     echo "================================================================="
     local current_font="Desconocida"
     if command -v omarchy-font-current &>/dev/null; then
-        current_font=$(omarchy-font-current)
+        current_font=$(omarchy-font-current 2>/dev/null || echo "Desconocida")
     elif command -v omarchy &>/dev/null; then
         current_font=$(omarchy font current 2>/dev/null || echo "Desconocida")
     fi
     echo "🎯 Fuente actual del sistema: $current_font"
+    if command -v omarchy-font-cjk &>/dev/null; then
+        local cjk_pref
+        cjk_pref=$(omarchy-font-cjk 2>/dev/null || echo "default")
+        echo "🌏 Variante CJK activa:       $cjk_pref"
+    fi
     echo "-----------------------------------------------------------------"
-    printf "%-15s | %-26s | %-12s | %-12s\n" "FUENTE" "PAQUETE ARCH" "INSTALADO" "FONTCONFIG"
-    echo "-----------------------------------------------------------------------------------------"
+    printf "%-15s | %-30s | %-12s | %-12s\n" "FUENTE" "PAQUETE ARCH" "INSTALADO" "FONTCONFIG"
+    echo "---------------------------------------------------------------------------------------------"
 
-    local all_fonts=("${DEFAULT_FONTS[@]}" "GeistMono" "VictorMono" "CommitMono" "SourceCodePro")
-    for f in "${all_fonts[@]}"; do
+    for f in "${ALL_FONTS[@]}"; do
         get_font_info "$f"
         local status_pkg="❌ No"
         local status_fc="❌ Inactiva"
+        local display_pkg="$FONT_PKG"
 
-        if is_package_installed "$FONT_PKG" "$FONT_PKG_ALT"; then
+        if pacman -Q "$FONT_PKG" &>/dev/null; then
             status_pkg="✅ Sí"
+        elif [ -n "$FONT_PKG_ALT" ] && pacman -Q "$FONT_PKG_ALT" &>/dev/null; then
+            status_pkg="✅ Sí"
+            display_pkg="$FONT_PKG_ALT"
         fi
 
         if is_family_active "$FONT_FAMILY"; then
             status_fc="✅ Activa"
         fi
 
-        printf "%-15s | %-26s | %-12s | %-12s\n" "$FONT_KEY" "$FONT_PKG" "$status_pkg" "$status_fc"
+        printf "%-15s | %-30s | %-12s | %-12s\n" "$FONT_KEY" "$display_pkg" "$status_pkg" "$status_fc"
     done
+
+    if command -v omarchy-font-list &>/dev/null; then
+        echo "---------------------------------------------------------------------------------------------"
+        echo "📋 Fuentes monoespaciadas detectadas por Omarchy (omarchy font list):"
+        omarchy-font-list 2>/dev/null | sed 's/^/   • /' || true
+    fi
     echo "================================================================="
 }
 
 show_list() {
+    local omarchy_ver
+    omarchy_ver=$(get_omarchy_version)
     echo "================================================================="
-    echo "🔤 CATÁLOGO DE FUENTES NERD FONTS EN OMARCHY 4.5"
+    echo "🔤 CATÁLOGO DE FUENTES NERD FONTS EN OMARCHY ${omarchy_ver}"
     echo "================================================================="
     printf "%-15s | %-26s | %s\n" "NOMBRE" "PAQUETE OFICIAL" "DESCRIPCIÓN"
     echo "-----------------------------------------------------------------"
-    local all_fonts=("${DEFAULT_FONTS[@]}" "GeistMono" "VictorMono" "CommitMono" "SourceCodePro")
-    for f in "${all_fonts[@]}"; do
+    for f in "${ALL_FONTS[@]}"; do
         get_font_info "$f"
         printf "%-15s | %-26s | %s\n" "$FONT_KEY" "$FONT_PKG" "$FONT_DESC"
     done
@@ -191,6 +219,7 @@ install_with_omarchy() {
         else
             sudo pacman -S --noconfirm --needed "$FONT_PKG"
         fi
+        command -v fc-cache >/dev/null 2>&1 && fc-cache -f >/dev/null 2>&1 || true
         echo "  ✅ Paquete $FONT_PKG instalado."
     else
         # Invocación oficial de Omarchy (lanza terminal flotante con presentación y configura la fuente)
@@ -232,7 +261,7 @@ show_help() {
 Uso: $(basename "$0") [OPCIONES] [FUENTES...]
 
 Gestión e instalación de fuentes de desarrollo (Nerd Fonts) integradas de forma
-nativa con Omarchy 4.5+ mediante 'omarchy install font' y 'omarchy font set'.
+nativa con Omarchy 4.6 mediante 'omarchy install font' y 'omarchy font set'.
 
 OPCIONES:
   -s, --status         Muestra el estado de instalación de paquetes y fuentes activas.
@@ -312,12 +341,12 @@ if [ ${#TARGET_FONTS[@]} -eq 0 ]; then
 fi
 
 echo "================================================================="
-echo "🔤 Verificando fuentes de desarrollo con Omarchy 4.5..."
+echo "🔤 Verificando fuentes de desarrollo con Omarchy $(get_omarchy_version)..."
 echo "================================================================="
 
 for font in "${TARGET_FONTS[@]}"; do
     if [ "$font" = "all" ]; then
-        for df in "${DEFAULT_FONTS[@]}" "GeistMono" "VictorMono" "CommitMono" "SourceCodePro"; do
+        for df in "${ALL_FONTS[@]}"; do
             install_with_omarchy "$df" "$NO_GUI"
         done
     else
