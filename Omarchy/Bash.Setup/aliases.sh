@@ -41,19 +41,32 @@ alias chmod='chmod --preserve-root'
 alias chgrp='chgrp --preserve-root'
 
 # -----------------------------------------------------------------------------
-# 4. GESTIÓN DE PAQUETES (PACMAN + YAY)
+# 4. GESTIÓN DE PAQUETES (OMARCHY 4.6 + PACMAN / YAY)
 # -----------------------------------------------------------------------------
-alias update='sudo pacman -Sy'
-alias upgrade='sudo pacman -Syu'
-alias install='sudo pacman -S --needed'
-alias remove='sudo pacman -Rns'
+alias update='omarchy-update'
+if command -v omarchy-pkg-add &> /dev/null; then
+    alias install='omarchy-pkg-add'
+    alias remove='omarchy-pkg-drop'
+else
+    alias install='sudo pacman -S --needed'
+    alias remove='sudo pacman -Rns'
+fi
 alias search='pacman -Ss'
-alias clean='sudo pacman -Rns $(pacman -Qtdq) 2>/dev/null; sudo pacman -Sc --noconfirm'
+if command -v omarchy-update-orphan-pkgs &> /dev/null; then
+    alias clean='omarchy-update-orphan-pkgs && sudo pacman -Sc --noconfirm'
+else
+    alias clean='sudo pacman -Rns $(pacman -Qtdq) 2>/dev/null; sudo pacman -Sc --noconfirm'
+fi
 alias list-updates='pacman -Qu'
-alias aur-install='yay -S --needed'
+if command -v omarchy-pkg-aur-install &> /dev/null; then
+    alias aur-install='omarchy-pkg-aur-install'
+    alias aur-upgrade='omarchy-update-aur-pkgs'
+else
+    alias aur-install='yay -S --needed'
+    alias aur-upgrade='yay -Syu'
+fi
 alias aur-remove='yay -Rns'
 alias aur-search='yay -Ss'
-alias aur-upgrade='yay -Syu'
 
 # -----------------------------------------------------------------------------
 # 5. UTILIDADES MODERNAS (Rust-based)
@@ -151,13 +164,16 @@ fi
 alias hypr-reload='hyprctl reload'
 alias hypr-monitors='hyprctl monitors'
 alias hypr-workspaces='hyprctl workspaces'
-alias omarchy-menu='omarchy'
 
 # -----------------------------------------------------------------------------
 # 11. HARDWARE HP PROBOOK 455 G10 (AMD RYZEN / RADEON / BATERÍA)
 # -----------------------------------------------------------------------------
 alias bright='brightnessctl set'
-alias battery='upower -i $(upower -e | grep BAT) | grep -E "state|to\ full|percentage"'
+if command -v omarchy-battery-status &> /dev/null; then
+    alias battery='omarchy-battery-status'
+else
+    alias battery='upower -i $(upower -e | grep BAT) | grep -E "state|to\ full|percentage"'
+fi
 alias va-info='vainfo'
 
 

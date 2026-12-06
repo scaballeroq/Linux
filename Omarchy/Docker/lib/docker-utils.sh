@@ -1,6 +1,6 @@
-#!/bin/bash
+#!/usr/bin/env bash
 # =============================================================================
-# docker-utils - CLI para gestionar proyectos y servicios Docker (Omarchy)
+# docker-utils - CLI para gestionar proyectos y servicios Docker (Omarchy 4.6)
 # =============================================================================
 
 set -euo pipefail
@@ -11,39 +11,76 @@ TEMPLATES_DIR="$DOCKER_DIR/templates"
 PROJECTS_DIR="$DOCKER_DIR/projects"
 SHARED_DIR="$DOCKER_DIR/services-shared"
 
-RED='\033[0;31m'
-GREEN='\033[0;32m'
-YELLOW='\033[1;33m'
-BLUE='\033[0;34m'
-CYAN='\033[0;36m'
-NC='\033[0m'
+BOLD=$'\033[1m'
+RED=$'\033[0;31m'
+GREEN=$'\033[0;32m'
+YELLOW=$'\033[1;33m'
+BLUE=$'\033[0;34m'
+CYAN=$'\033[0;36m'
+NC=$'\033[0m'
 
 log_info()  { echo -e "${YELLOW}[INFO]${NC} $1"; }
 log_ok()    { echo -e "${GREEN}[OK]${NC}   $1"; }
-log_error() { echo -e "${RED}[ERR]${NC}  $1"; }
+log_error() { echo -e "${RED}[ERR]${NC}  $1" >&2; }
 log_step()  { echo -e "${BLUE}>>${NC}    $1"; }
 
-get_compose_cmd() {
+COMPOSE_CMD=()
+
+get_omarchy_version() {
+    if command -v omarchy-version >/dev/null 2>&1; then
+        omarchy-version 2>/dev/null || echo "4.6"
+    elif [ -f /usr/share/omarchy/version ]; then
+        cat /usr/share/omarchy/version 2>/dev/null || echo "4.6"
+    else
+        echo "4.6"
+    fi
+}
+
+init_compose_cmd() {
+    if [ ${#COMPOSE_CMD[@]} -gt 0 ]; then
+        return 0
+    fi
     if docker compose version &>/dev/null; then
-        echo "docker compose"
+        COMPOSE_CMD=(docker compose)
     elif command -v docker-compose &>/dev/null; then
-        echo "docker-compose"
+        COMPOSE_CMD=(docker-compose)
     else
         log_error "Docker Compose no está instalado."
         exit 1
     fi
 }
 
-COMPOSE="$(get_compose_cmd)"
-
 ensure_docker_running() {
-    if ! docker info &>/dev/null; then
-        if sudo docker info &>/dev/null; then
-            log_info "El socket de Docker requiere permisos. Te sugerimos ejecutar: newgrp docker"
-        else
-            log_error "El servicio de Docker no está activo. Inícialo con: sudo systemctl start docker"
-            exit 1
-        fi
+    init_compose_cmd
+    if docker info &>/dev/null; then
+        return 0
+    fi
+
+    if ! id -nG "$USER" | grep -qw "docker"; then
+        log_error "El usuario '$USER' no pertenece al grupo 'docker'."
+        log_info "Ejecuta 'just docker-setup' y luego 'newgrp docker' (o reinicia sesión)."
+        exit 1
+    fi
+
+    if ! systemctl is-active docker.socket &>/dev/null && ! systemctl is-active docker.service &>/dev/null; then
+        log_error "El servicio/socket de Docker no está activo."
+        log_info "Inícialo con: sudo systemctl start docker.socket (o just docker-setup)"
+        exit 1
+    fi
+
+    log_error "No se pudo conectar al daemon de Docker. Verifica 'systemctl status docker'."
+    exit 1
+}
+
+get_compose_file() {
+    local dir="$1"
+    if [ -f "$dir/docker-compose.yml" ]; then
+        echo "$dir/docker-compose.yml"
+    elif [ -f "$dir/compose.yaml" ]; then
+        echo "$dir/compose.yaml"
+    else
+        log_error "No se encontró docker-compose.yml ni compose.yaml en $dir"
+        exit 1
     fi
 }
 
@@ -57,8 +94,12 @@ cmd_create() {
     if [ -z "$template" ] || [ -z "$project" ]; then
         echo "Uso: docker-utils create <template> <nombre-proyecto>"
         echo ""
-        echo "Templates disponibles:"
         cmd_list_templates
+        exit 1
+    fi
+
+    if [[ ! "$project" =~ ^[a-z0-9][a-z0-9_-]*$ ]]; then
+        log_error "Nombre de proyecto inválido: '$project'. Usa solo minúsculas, números, '-' o '_' (empezando por letra o número)."
         exit 1
     fi
 
@@ -83,28 +124,36 @@ cmd_create() {
     local project_upper
     project_upper=$(echo "$project" | tr '[:lower:]-' '[:upper:]_')
 
-    cp -r "$template_dir"/* "$project_dir"/
+    cp -a "$template_dir"/. "$project_dir"/
     if [ -f "$template_dir/.env.example" ]; then
         cp "$template_dir/.env.example" "$project_dir/.env"
     fi
 
-    # Reemplazar placeholders
-    find "$project_dir" -type f \( -name "docker-compose.yml" -o -name "compose.yaml" -o -name ".env*" -o -name "*.py" -o -name "*.json" -o -name "*.md" \) | while read -r file; do
+    # Reemplazar placeholders en todos los archivos relevantes (incluyendo .html)
+    find "$project_dir" -type f \( \
+        -name "docker-compose.yml" -o -name "compose.yaml" \
+        -o -name ".env*" -o -name "*.py" -o -name "*.json" \
+        -o -name "*.md" -o -name "*.html" \
+    \) -print0 | while IFS= read -r -d '' file; do
         sed -i "s/__PROJECT__/$project/g" "$file"
         sed -i "s/__PROJECT_UPPER__/$project_upper/g" "$file"
         sed -i "s|__PROJECT_DIR__|$project_dir|g" "$file"
     done
 
-    # Asegurar red global si el template la requiere
-    if grep -q "proxy-net" "$project_dir/docker-compose.yml" 2>/dev/null; then
-        docker network inspect proxy-net &>/dev/null || docker network create proxy-net >/dev/null 2>&1 || true
+    # Asegurar red global si el template la requiere y el daemon es accesible
+    local compose_file="$project_dir/docker-compose.yml"
+    [ -f "$compose_file" ] || compose_file="$project_dir/compose.yaml"
+    if [ -f "$compose_file" ] && grep -q "proxy-net" "$compose_file" 2>/dev/null; then
+        if docker info &>/dev/null; then
+            docker network inspect proxy-net &>/dev/null || docker network create proxy-net >/dev/null 2>&1 || true
+        fi
     fi
 
     echo ""
     log_ok "Proyecto '$project' creado exitosamente en: $project_dir"
     echo ""
     echo "Siguientes pasos:"
-    echo "  1. Configura variables:  nano $project_dir/.env"
+    echo "  1. Configura variables:  \$EDITOR $project_dir/.env"
     echo "  2. Inicia el proyecto:   docker-utils start $project"
     echo "  3. Ver logs:             docker-utils logs $project"
     echo "  4. Monitorizar:          docker-utils lazy $project"
@@ -121,13 +170,11 @@ cmd_start() {
 
     local project_dir="$PROJECTS_DIR/$project"
     [ ! -d "$project_dir" ] && { log_error "Proyecto '$project' no existe en $PROJECTS_DIR"; exit 1; }
-
-    local compose_file="$project_dir/docker-compose.yml"
-    [ ! -f "$compose_file" ] && [ -f "$project_dir/compose.yaml" ] && compose_file="$project_dir/compose.yaml"
+    get_compose_file "$project_dir" >/dev/null
 
     ensure_docker_running
     log_step "Iniciando proyecto '$project'..."
-    (cd "$project_dir" && $COMPOSE -p "$project" up -d "$@")
+    (cd "$project_dir" && "${COMPOSE_CMD[@]}" -p "$project" up -d "$@")
 
     log_ok "Proyecto '$project' iniciado"
     echo ""
@@ -143,7 +190,7 @@ cmd_stop() {
 
     ensure_docker_running
     log_step "Deteniendo contenedores de '$project'..."
-    (cd "$project_dir" && $COMPOSE -p "$project" stop)
+    (cd "$project_dir" && "${COMPOSE_CMD[@]}" -p "$project" stop)
     log_ok "Proyecto '$project' detenido"
 }
 
@@ -156,7 +203,7 @@ cmd_down() {
 
     ensure_docker_running
     log_step "Bajando contenedores y redes de '$project'..."
-    (cd "$project_dir" && $COMPOSE -p "$project" down)
+    (cd "$project_dir" && "${COMPOSE_CMD[@]}" -p "$project" down)
     log_ok "Proyecto '$project' bajado"
 }
 
@@ -169,7 +216,7 @@ cmd_restart() {
 
     ensure_docker_running
     log_step "Reiniciando proyecto '$project'..."
-    (cd "$project_dir" && $COMPOSE -p "$project" restart)
+    (cd "$project_dir" && "${COMPOSE_CMD[@]}" -p "$project" restart)
     log_ok "Proyecto '$project' reiniciado"
     cmd_status "$project"
 }
@@ -187,40 +234,49 @@ cmd_logs() {
 
     ensure_docker_running
     if [ -n "$service" ]; then
-        (cd "$project_dir" && $COMPOSE -p "$project" logs -f "$service")
+        (cd "$project_dir" && "${COMPOSE_CMD[@]}" -p "$project" logs -f "$service")
     else
-        (cd "$project_dir" && $COMPOSE -p "$project" logs -f)
+        (cd "$project_dir" && "${COMPOSE_CMD[@]}" -p "$project" logs -f)
     fi
 }
 
 cmd_status() {
     local project="${1:-}"
-    [ -z "$project" ] && { log_error "Uso: docker-utils status <proyecto>"; exit 1; }
+    if [ -z "$project" ]; then
+        cmd_doctor
+        return 0
+    fi
 
     local project_dir="$PROJECTS_DIR/$project"
     [ ! -d "$project_dir" ] && { log_error "Proyecto '$project' no existe"; exit 1; }
 
     ensure_docker_running
     echo "=== Estado del Proyecto: $project ==="
-    (cd "$project_dir" && $COMPOSE -p "$project" ps)
+    (cd "$project_dir" && "${COMPOSE_CMD[@]}" -p "$project" ps)
 }
 
 cmd_exec() {
     local project="${1:-}"
     local service="${2:-}"
-    shift 2 || true
-    [ -z "$project" ] || [ -z "$service" ] && { log_error "Uso: docker-utils exec <proyecto> <servicio> [comando]"; exit 1; }
+    if [ -z "$project" ] || [ -z "$service" ]; then
+        log_error "Uso: docker-utils exec <proyecto> <servicio> [comando]"
+        exit 1
+    fi
+    shift 2
 
     local project_dir="$PROJECTS_DIR/$project"
     [ ! -d "$project_dir" ] && { log_error "Proyecto '$project' no existe"; exit 1; }
 
     ensure_docker_running
-    local cmd=("${@:-/bin/sh}")
-    (cd "$project_dir" && $COMPOSE -p "$project" exec "$service" "${cmd[@]}")
+    local cmd=("$@")
+    if [ ${#cmd[@]} -eq 0 ]; then
+        cmd=("/bin/sh")
+    fi
+    (cd "$project_dir" && "${COMPOSE_CMD[@]}" -p "$project" exec "$service" "${cmd[@]}")
 }
 
 # =============================================================================
-# DESTROY
+# DESTROY / CLEAN
 # =============================================================================
 cmd_destroy() {
     local project="${1:-}"
@@ -242,12 +298,34 @@ cmd_destroy() {
         fi
     fi
 
-    (cd "$project_dir" && $COMPOSE -p "$project" down -v --remove-orphans 2>/dev/null || true)
+    if docker info &>/dev/null; then
+        init_compose_cmd
+        (cd "$project_dir" && "${COMPOSE_CMD[@]}" -p "$project" down -v --remove-orphans 2>/dev/null || true)
+    fi
 
     log_step "Eliminando directorio del proyecto..."
     rm -rf "$project_dir"
 
     log_ok "Proyecto '$project' eliminado completamente."
+}
+
+cmd_clean() {
+    local force="${1:-}"
+    ensure_docker_running
+
+    if [[ "$force" != "-y" && "$force" != "--yes" && "$force" != "-f" && "$force" != "--force" ]]; then
+        echo -n "¿Limpiar contenedores detenidos, redes sin uso, imágenes huérfanas y caché de build? [s/N]: "
+        read -r confirm
+        if [[ ! "$confirm" =~ ^[sSyY]$ ]]; then
+            log_info "Operación cancelada."
+            return 0
+        fi
+    fi
+
+    log_step "Ejecutando limpieza segura de Docker..."
+    docker system prune -f
+    docker builder prune -f
+    log_ok "Limpieza completada."
 }
 
 # =============================================================================
@@ -274,26 +352,26 @@ cmd_shared() {
         up|start)
             log_step "Iniciando servicios globales compartidos..."
             docker network inspect proxy-net &>/dev/null || docker network create proxy-net >/dev/null 2>&1 || true
-            (cd "$SHARED_DIR" && $COMPOSE -p "shared-services" up -d "$@")
+            (cd "$SHARED_DIR" && "${COMPOSE_CMD[@]}" -p "shared-services" up -d "$@")
             log_ok "Servicios globales iniciados."
-            (cd "$SHARED_DIR" && $COMPOSE -p "shared-services" ps)
+            (cd "$SHARED_DIR" && "${COMPOSE_CMD[@]}" -p "shared-services" ps)
             ;;
         down|stop)
             log_step "Deteniendo servicios globales compartidos..."
-            (cd "$SHARED_DIR" && $COMPOSE -p "shared-services" down "$@")
+            (cd "$SHARED_DIR" && "${COMPOSE_CMD[@]}" -p "shared-services" down "$@")
             log_ok "Servicios globales detenidos."
             ;;
         restart)
             log_step "Reiniciando servicios globales compartidos..."
-            (cd "$SHARED_DIR" && $COMPOSE -p "shared-services" restart "$@")
+            (cd "$SHARED_DIR" && "${COMPOSE_CMD[@]}" -p "shared-services" restart "$@")
             log_ok "Servicios globales reiniciados."
             ;;
         logs)
-            (cd "$SHARED_DIR" && $COMPOSE -p "shared-services" logs -f "$@")
+            (cd "$SHARED_DIR" && "${COMPOSE_CMD[@]}" -p "shared-services" logs -f "$@")
             ;;
         status|ps)
             echo "=== Servicios Globales Compartidos ==="
-            (cd "$SHARED_DIR" && $COMPOSE -p "shared-services" ps)
+            (cd "$SHARED_DIR" && "${COMPOSE_CMD[@]}" -p "shared-services" ps)
             ;;
         *)
             echo "Uso: docker-utils shared <up|down|restart|logs|status> [servicio]"
@@ -308,7 +386,7 @@ cmd_lazy() {
     local project="${1:-}"
 
     if ! command -v lazydocker &>/dev/null; then
-        log_error "lazydocker no está instalado. Instálalo con: sudo pacman -S lazydocker"
+        log_error "lazydocker no está instalado. Instálalo con: just lazydocker-install"
         exit 1
     fi
 
@@ -330,27 +408,23 @@ cmd_lazy() {
 }
 
 # =============================================================================
-# LIST
+# LIST & DOCTOR
 # =============================================================================
 cmd_list() {
-    echo "=== Proyectos Docker ==="
+    echo "=== Proyectos Docker (Omarchy $(get_omarchy_version)) ==="
     echo ""
 
-    if [ ! -d "$PROJECTS_DIR" ] || [ -z "$(ls -A "$PROJECTS_DIR" 2>/dev/null | grep -v '\.gitkeep')" ]; then
-        echo "  (ningún proyecto creado aún)"
-        echo ""
-        echo "Para crear uno, ejecuta: docker-utils create <template> <nombre>"
-        return 0
-    fi
-
+    local found=false
     for dir in "$PROJECTS_DIR"/*/; do
         [ -d "$dir" ] || continue
+        found=true
         local name
         name="$(basename "$dir")"
-        [ "$name" = ".gitkeep" ] && continue
 
-        local running_containers
-        running_containers=$( (docker ps --filter "label=com.docker.compose.project=$name" --format "{{.Names}}" 2>/dev/null || true) | tr '\n' ', ' | sed 's/,$//')
+        local running_containers=""
+        if docker info &>/dev/null; then
+            running_containers=$(docker ps --filter "label=com.docker.compose.project=$name" --format "{{.Names}}" 2>/dev/null | paste -sd ', ' - || true)
+        fi
 
         if [ -n "$running_containers" ]; then
             printf "  ${GREEN}%-20s${NC} ${GREEN}[activo]${NC}   %s\n" "$name" "$running_containers"
@@ -358,6 +432,12 @@ cmd_list() {
             printf "  ${YELLOW}%-20s${NC} ${RED}[detenido]${NC}\n" "$name"
         fi
     done
+
+    if [ "$found" = false ]; then
+        echo "  (ningún proyecto creado aún)"
+        echo ""
+        echo "Para crear uno, ejecuta: docker-utils create <template> <nombre>"
+    fi
     echo ""
 }
 
@@ -373,9 +453,9 @@ cmd_list_templates() {
             local desc=""
 
             case "$name" in
-                python-postgres)       desc="FastAPI + PostgreSQL (con hot reload)" ;;
-                python-postgres-redis) desc="FastAPI + PostgreSQL + Redis (con hot reload)" ;;
-                fullstack)             desc="Frontend Node.js + FastAPI + PostgreSQL + Keycloak + Traefik" ;;
+                python-postgres)       desc="FastAPI + PostgreSQL 17 (con hot reload)" ;;
+                python-postgres-redis) desc="FastAPI + PostgreSQL 17 + Redis 7 (con hot reload)" ;;
+                fullstack)             desc="Frontend Vite + FastAPI + PostgreSQL 17 + Keycloak 26 + Traefik" ;;
                 *)                     desc="Plantilla personalizada" ;;
             esac
 
@@ -385,38 +465,50 @@ cmd_list_templates() {
     echo ""
 }
 
+cmd_doctor() {
+    if [ -x "$DOCKER_DIR/install/docker-setup.sh" ]; then
+        "$DOCKER_DIR/install/docker-setup.sh" --status
+    fi
+    if [ -x "$DOCKER_DIR/install/lazydocker.sh" ]; then
+        "$DOCKER_DIR/install/lazydocker.sh" --status
+    fi
+}
+
 # =============================================================================
 # USAGE
 # =============================================================================
 usage() {
-    echo "======================================================================"
-    echo "  docker-utils - Gestor de Entornos Docker para Omarchy"
-    echo "======================================================================"
-    echo ""
-    echo "Uso: docker-utils <comando> [argumentos]"
-    echo ""
-    echo "Gestión de Proyectos:"
-    echo "  create <template> <nombre>      Crear un nuevo proyecto desde plantilla"
-    echo "  start <nombre> [--build]        Iniciar contenedores del proyecto"
-    echo "  stop <nombre>                   Detener contenedores del proyecto"
-    echo "  down <nombre>                   Bajar contenedores y redes del proyecto"
-    echo "  restart <nombre>                Reiniciar proyecto"
-    echo "  logs <nombre> [servicio]        Ver logs en tiempo real"
-    echo "  status <nombre>                 Ver estado de contenedores (ps)"
-    echo "  exec <nombre> <servicio> [cmd]  Ejecutar comando/shell en un contenedor"
-    echo "  destroy <nombre>                Eliminar proyecto y sus datos"
-    echo ""
-    echo "Servicios Compartidos / Globales:"
-    echo "  shared <up|down|restart|logs|ps> Administrar Traefik, Keycloak, Postgres, Redis globales"
-    echo ""
-    echo "Interfaz Gráfica / Monitorización:"
-    echo "  lazy [nombre|shared]            Abrir Lazydocker (en el contexto del proyecto)"
-    echo ""
-    echo "Información:"
-    echo "  list                            Listar todos los proyectos locales"
-    echo "  list-templates                  Listar plantillas disponibles"
-    echo "  help                            Mostrar esta ayuda"
-    echo ""
+    cat << EOF
+======================================================================
+  docker-utils - Gestor de Entornos Docker para Omarchy $(get_omarchy_version)
+======================================================================
+
+Uso: docker-utils <comando> [argumentos]
+
+Gestión de Proyectos:
+  create <template> <nombre>      Crear un nuevo proyecto desde plantilla
+  start <nombre> [--build]        Iniciar contenedores del proyecto
+  stop <nombre>                   Detener contenedores del proyecto
+  down <nombre>                   Bajar contenedores y redes del proyecto
+  restart <nombre>                Reiniciar proyecto
+  logs <nombre> [servicio]        Ver logs en tiempo real
+  status [nombre]                 Ver estado del proyecto (o del sistema si se omite)
+  exec <nombre> <servicio> [cmd]  Ejecutar comando/shell en un contenedor
+  destroy <nombre> [-y]           Eliminar proyecto y sus datos
+
+Servicios Compartidos / Globales:
+  shared <up|down|restart|logs|ps> Administrar Traefik, Keycloak, Postgres, Redis globales
+
+Interfaz Gráfica / Mantenimiento:
+  lazy [nombre|shared]            Abrir Lazydocker (en el contexto del proyecto)
+  clean [-y]                      Limpiar contenedores detenidos, imágenes huérfanas y caché
+  doctor                          Diagnóstico completo de Docker, socket y Lazydocker
+
+Información:
+  list                            Listar todos los proyectos locales
+  list-templates                  Listar plantillas disponibles
+  help                            Mostrar esta ayuda
+EOF
 }
 
 # =============================================================================
@@ -432,10 +524,12 @@ case "${1:-}" in
     status|ps)        shift; cmd_status "$@" ;;
     exec)             shift; cmd_exec "$@" ;;
     destroy)          shift; cmd_destroy "$@" ;;
+    clean|prune)      shift; cmd_clean "$@" ;;
     shared|global)    shift; cmd_shared "$@" ;;
     lazy|lzd)         shift; cmd_lazy "$@" ;;
     list)             cmd_list ;;
     list-templates)   cmd_list_templates ;;
+    doctor)           cmd_doctor ;;
     help|--help|-h)   usage ;;
     *)                usage; exit 1 ;;
 esac

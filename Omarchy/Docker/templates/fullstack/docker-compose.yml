@@ -15,9 +15,9 @@ services:
       - "--api.insecure=true"
       - "--log.level=INFO"
     ports:
-      - "80:80"
-      - "443:443"
-      - "8080:8080" # Dashboard Traefik
+      - "${BIND_ADDR:-127.0.0.1}:${TRAEFIK_HTTP_PORT:-80}:80"
+      - "${BIND_ADDR:-127.0.0.1}:${TRAEFIK_HTTPS_PORT:-443}:443"
+      - "${BIND_ADDR:-127.0.0.1}:${TRAEFIK_DASHBOARD_PORT:-8080}:8080" # Dashboard Traefik
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro
     healthcheck:
@@ -42,7 +42,7 @@ services:
       - .env
     command: sh -c "pip install --no-cache-dir -r requirements.txt && python -m uvicorn main:app --host 0.0.0.0 --port 8000 --reload"
     ports:
-      - "${BACKEND_PORT:-8000}:8000"
+      - "${BIND_ADDR:-127.0.0.1}:${BACKEND_PORT:-8000}:8000"
     depends_on:
       postgres:
         condition: service_healthy
@@ -73,7 +73,7 @@ services:
       - .env
     command: sh -c "npm install && npm run dev -- --host 0.0.0.0 --port 3000"
     ports:
-      - "${FRONTEND_PORT:-3000}:3000"
+      - "${BIND_ADDR:-127.0.0.1}:${FRONTEND_PORT:-3000}:3000"
     labels:
       - "traefik.enable=true"
       - "traefik.http.routers.__PROJECT__-frontend.rule=Host(`app.__PROJECT__.localhost`)"
@@ -103,7 +103,7 @@ services:
     volumes:
       - postgres-data:/var/lib/postgresql/data
     ports:
-      - "${POSTGRES_PORT:-5432}:5432"
+      - "${BIND_ADDR:-127.0.0.1}:${POSTGRES_PORT:-5432}:5432"
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
       interval: 5s
@@ -130,11 +130,11 @@ services:
       KC_HOSTNAME: localhost
       KC_HOSTNAME_PORT: 8083
       KC_HOSTNAME_STRICT: "false"
-      KC_PROXY: edge
+      KC_PROXY_HEADERS: xforwarded
     env_file:
       - .env
     ports:
-      - "${KEYCLOAK_PORT:-8083}:8080"
+      - "${BIND_ADDR:-127.0.0.1}:${KEYCLOAK_PORT:-8083}:8080"
     depends_on:
       postgres:
         condition: service_healthy

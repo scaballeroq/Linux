@@ -15,9 +15,9 @@ services:
       - "--api.insecure=true"
       - "--log.level=INFO"
     ports:
-      - "80:80"
-      - "443:443"
-      - "8080:8080" # Dashboard Traefik
+      - "${BIND_ADDR:-127.0.0.1}:80:80"
+      - "${BIND_ADDR:-127.0.0.1}:443:443"
+      - "${BIND_ADDR:-127.0.0.1}:8080:8080" # Dashboard Traefik
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro
       - traefik-config:/etc/traefik
@@ -42,7 +42,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_GLOBAL_PASSWORD:-changeme_dev_123}
       POSTGRES_DB: ${POSTGRES_GLOBAL_DB:-postgres}
     ports:
-      - "5432:5432"
+      - "${BIND_ADDR:-127.0.0.1}:5432:5432"
     volumes:
       - postgres-global-data:/var/lib/postgresql/data
     networks:
@@ -63,7 +63,7 @@ services:
     restart: unless-stopped
     command: redis-server --appendonly yes --maxmemory 256mb --maxmemory-policy allkeys-lru
     ports:
-      - "6379:6379"
+      - "${BIND_ADDR:-127.0.0.1}:6379:6379"
     volumes:
       - redis-global-data:/data
     networks:
@@ -94,9 +94,9 @@ services:
       KC_HOSTNAME: localhost
       KC_HOSTNAME_PORT: 8083
       KC_HOSTNAME_STRICT: "false"
-      KC_PROXY: edge
+      KC_PROXY_HEADERS: xforwarded
     ports:
-      - "8083:8080"
+      - "${BIND_ADDR:-127.0.0.1}:8083:8080"
     networks:
       - proxy-net
     depends_on:

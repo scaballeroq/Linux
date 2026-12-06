@@ -213,9 +213,13 @@ lazydocker-install:
 lazydocker-status:
     ./Docker/install/lazydocker.sh --status
 
-# Configuración y permisos de Docker (preinstalado en Omarchy)
+# Configuración y permisos de Docker (preinstalado en Omarchy 4.6)
 docker-setup:
     ./Docker/install/docker-setup.sh
+
+# Diagnóstico completo de Docker, socket, grupo y Lazydocker
+docker-status:
+    ./Docker/install/docker-setup.sh --status
 
 # Configuración personalizada de Lazydocker
 lazydocker-setup:

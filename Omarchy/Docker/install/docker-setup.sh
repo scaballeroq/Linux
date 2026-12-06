@@ -99,14 +99,16 @@ show_status() {
         echo -e "• Lazydocker:           ${YELLOW}⚠️  No instalado (usa: just lazydocker-install)${NC}"
     fi
 
-    socket_state=$(systemctl is-enabled docker.socket 2>/dev/null || echo "disabled")
+    socket_state=$(systemctl is-enabled docker.socket 2>/dev/null || true)
+    socket_state="${socket_state:-unknown}"
     if systemctl is-active docker.socket &>/dev/null; then
         echo -e "• docker.socket:        ${GREEN}✅ Activo ($socket_state)${NC}"
     else
         echo -e "• docker.socket:        ${YELLOW}⚪ Inactivo ($socket_state)${NC}"
     fi
 
-    service_state=$(systemctl is-enabled docker.service 2>/dev/null || echo "disabled")
+    service_state=$(systemctl is-enabled docker.service 2>/dev/null || true)
+    service_state="${service_state:-unknown}"
     if systemctl is-active docker.service &>/dev/null; then
         echo -e "• docker.service:       ${GREEN}✅ En ejecución ($service_state)${NC}"
     else

@@ -63,12 +63,12 @@ reload
 
 ## 🚀 Atajos y Comandos Destacados
 
-* **Gestión de paquetes:**
-  * `update` (`sudo pacman -Sy`)
-  * `upgrade` (`sudo pacman -Syu`)
-  * `install <paquete>` (`sudo pacman -S --needed`)
-  * `aur-install <paquete>` (`yay -S --needed`)
-  * `clean` (limpia huérfanos y caché)
+* **Gestión de paquetes (Omarchy 4.6):**
+  * `update` (`omarchy-update`)
+  * `install <paquete>` (`omarchy-pkg-add`)
+  * `remove <paquete>` (`omarchy-pkg-drop`)
+  * `aur-install <paquete>` (`omarchy-pkg-aur-install`)
+  * `clean` (`omarchy-update-orphan-pkgs` + limpieza de caché)
 * **Utilidades del sistema:**
   * `cls` (limpia pantalla, preservando `c` para OpenCode)
   * `fetch` o `sysinfo` (ejecuta Fastfetch, preservando `ff` para FZF)

@@ -33,24 +33,27 @@ Docker/
 ## 🚀 Configuración y Puesta a Punto
 
 > [!NOTE]
-> **Omarchy** incluye **Docker**, **Docker Compose** y **Lazydocker** instalados por defecto en el sistema operativo.
+> **Omarchy 4.6** incluye **Docker**, **Docker Compose** y **Docker Buildx** preinstalados con activación bajo demanda (`docker.socket`). **Lazydocker** se instala automáticamente desde `[extra]` mediante `just lazydocker-install` o `just docker-setup`.
 
 ### 1. Ejecutar el script de configuración inicial
 
-Para habilitar el servicio de Docker, asignar permisos a tu usuario y preparar la red global:
+Para configurar `docker.socket` (o `docker.service` con `--enable-service`), asignar permisos a tu usuario, optimizar `/etc/docker/daemon.json` preservando el DNS/BIP de Omarchy (`172.17.0.1`), crear `proxy-net` e instalar Lazydocker:
 
 ```bash
 just docker-setup
 # o directamente:
 ./Docker/install/docker-setup.sh
+
+# Ver diagnóstico completo:
+just docker-status
 ```
 
 Este script:
-- Habilita e inicia el servicio `docker.service` en systemd.
-- Agrega tu usuario al grupo `docker` para que no requieras `sudo`.
-- Configura rotación de logs (50MB / 3 backups) y `live-restore` en `/etc/docker/daemon.json`.
+- Habilita la activación por socket (`docker.socket`) nativa de Omarchy 4.6 (sin ralentizar el arranque).
+- Agrega tu usuario al grupo `docker` para operar sin `sudo`.
+- Preserva `dns` (`172.17.0.1`) y `bip` (`172.17.0.1/16`) en `/etc/docker/daemon.json` para compatibilidad con `systemd-resolved`/UFW, añadiendo `live-restore` y `default-address-pools`.
 - Crea la red puente global `proxy-net`.
-- Inicializa la configuración de `lazydocker`.
+- Instala y configura `lazydocker` en `~/.config/lazydocker/config.yml`.
 
 ### 2. Aplicar permisos de grupo
 
@@ -128,6 +131,12 @@ dutils restart mi-api
 
 # Bajar contenedores y redes
 dutils down mi-api
+
+# Diagnóstico completo de Docker, socket, grupo y Lazydocker
+dutils doctor
+
+# Limpieza segura de contenedores detenidos, imágenes huérfanas y caché de build
+dutils clean
 
 # Eliminar proyecto completamente (contenedores, volúmenes y carpeta)
 dutils destroy mi-api
@@ -254,11 +263,14 @@ O verifica que tu usuario esté en el grupo:
 sudo usermod -aG docker "$USER"
 ```
 
-### El servicio de Docker no está activo
-Inicia y habilita el daemon:
+### El servicio o socket de Docker no está activo
+Inicia y habilita la activación por socket (estándar Omarchy 4.6):
 ```bash
-sudo systemctl enable --now docker.service
+sudo systemctl enable --now docker.socket
 ```
+
+### Exposición segura de puertos (UFW + Docker)
+Por seguridad en portátil, todas las plantillas y `services-shared` enlazan sus puertos a `127.0.0.1` por defecto (evitando que Docker evada las reglas de UFW en redes Wi-Fi públicas). Si necesitas exponerlos temporalmente en tu LAN, define `BIND_ADDR=0.0.0.0` en el `.env` del proyecto.
 
 ### Puerto ocupado
 Comprueba qué proceso ocupa el puerto:
