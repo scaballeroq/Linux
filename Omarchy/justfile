@@ -221,6 +221,14 @@ docker-setup:
 docker-status:
     ./Docker/install/docker-setup.sh --status
 
+# Habilitar Docker sin sudo (instalador de seguridad nativo de Omarchy 4.6)
+docker-sudoless:
+    ./Docker/install/docker-setup.sh --sudoless
+
+# Instalar bases de datos rápidas en Docker (instalador nativo Docker DB de Omarchy 4.6)
+docker-dbs:
+    ./Docker/lib/docker-utils.sh dbs
+
 # Configuración personalizada de Lazydocker
 lazydocker-setup:
     ./Docker/install/lazydocker.sh --config

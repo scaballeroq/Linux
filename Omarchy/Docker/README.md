@@ -50,19 +50,23 @@ just docker-status
 
 Este script:
 - Habilita la activación por socket (`docker.socket`) nativa de Omarchy 4.6 (sin ralentizar el arranque).
-- Agrega tu usuario al grupo `docker` para operar sin `sudo`.
+- Respeta la seguridad por defecto de Omarchy 4.6 (el usuario **no** se añade al grupo `docker` salvo que pases `--sudoless`, delegando en `omarchy-setup-security-sudoless-docker`).
 - Preserva `dns` (`172.17.0.1`) y `bip` (`172.17.0.1/16`) en `/etc/docker/daemon.json` para compatibilidad con `systemd-resolved`/UFW, añadiendo `live-restore` y `default-address-pools`.
 - Crea la red puente global `proxy-net`.
 - Instala y configura `lazydocker` en `~/.config/lazydocker/config.yml`.
 
-### 2. Aplicar permisos de grupo
+### 2. Seguridad: Docker sin sudo (Opcional)
 
-Si es la primera vez que se agrega tu usuario al grupo `docker`:
+Por defecto, **Omarchy 4.6** mantiene tu usuario fuera del grupo `docker` (ya que pertenecer a `docker` equivale a tener acceso `root` sin contraseña) y solicita `sudo`/`pkexec` cuando hace falta. `dutils` y `omarchy-launch-docker-tui` detectan esto automáticamente mediante `omarchy-sudo-docker`.
 
-```bash
-newgrp docker
-# o reinicia tu sesión de usuario
-```
+Si deseas habilitar Docker sin `sudo` para desarrollo:
+- Desde el menú de Omarchy: **Configurar > Seguridad > Docker sin sudo**
+- O por terminal:
+  ```bash
+  just docker-sudoless
+  # o: ./Docker/install/docker-setup.sh --sudoless
+  ```
+*(Requiere reiniciar el equipo para que la nueva membresía de grupo surta efecto).*
 
 ### 3. Cargar funciones y alias en Bash
 
@@ -131,6 +135,10 @@ dutils restart mi-api
 
 # Bajar contenedores y redes
 dutils down mi-api
+
+# Lanzar el instalador nativo de bases de datos de Omarchy (Docker DB: MySQL, PostgreSQL, Redis, MongoDB, MariaDB, MSSQL)
+dutils dbs
+# o directamente: just docker-dbs
 
 # Diagnóstico completo de Docker, socket, grupo y Lazydocker
 dutils doctor

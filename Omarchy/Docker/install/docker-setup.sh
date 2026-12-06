@@ -7,12 +7,14 @@
 #   - Verifica Docker, Docker Compose, Buildx y Lazydocker (vía omarchy-pkg-add).
 #   - Respeta la activación por socket (docker.socket) nativa de Omarchy 4.6
 #     (o habilita docker.service con --enable-service).
-#   - Agrega el usuario al grupo 'docker' para operar sin sudo.
+#   - Respeta la seguridad por defecto de Omarchy 4.6 (el usuario NO se añade
+#     al grupo 'docker' salvo que se pase --sudoless, delegando en
+#     omarchy-setup-security-sudoless-docker).
 #   - Preserva la configuración DNS/BIP de Omarchy en /etc/docker/daemon.json
 #     (172.17.0.1 para UFW/systemd-resolved) y añade rotación de logs y live-restore.
 #   - Crea la red puente global 'proxy-net' para Traefik y proyectos locales.
 #   - Inicializa la configuración de Lazydocker (~/.config/lazydocker/config.yml).
-#   - Opciones CLI: --status (-s), --enable-service, --help (-h).
+#   - Opciones CLI: --status (-s), --sudoless, --enable-service, --help (-h).
 # =============================================================================
 
 set -euo pipefail
@@ -32,6 +34,7 @@ log_warn() { echo -e "${YELLOW}⚠️  $1${NC}"; }
 log_err()  { echo -e "${RED}❌ $1${NC}"; }
 
 ENABLE_SERVICE=false
+ENABLE_SUDOLESS=false
 
 get_omarchy_version() {
     if command -v omarchy-version >/dev/null 2>&1; then
@@ -58,7 +61,8 @@ ${BOLD}Uso:${NC}
   $0 [OPCIÓN]
 
 ${BOLD}Opciones:${NC}
-  (sin argumentos)   Configura docker.socket, grupo docker, daemon.json, proxy-net y Lazydocker.
+  (sin argumentos)   Configura docker.socket, daemon.json, proxy-net y Lazydocker (sin tocar grupo docker).
+  --sudoless         Habilita Docker sin sudo (vía omarchy-setup-security-sudoless-docker).
   --enable-service   Habilita también docker.service en el arranque (en lugar de solo socket).
   -s, --status       Muestra el estado de Docker, socket, grupo, daemon.json, proxy-net y Lazydocker.
   -h, --help         Muestra esta ayuda.
@@ -115,10 +119,20 @@ show_status() {
         echo -e "• docker.service:       ${CYAN}⚪ En espera / bajo demanda ($service_state)${NC}"
     fi
 
-    if id -nG "$USER" | grep -qw "docker"; then
+    if command -v omarchy-sudo-docker &>/dev/null; then
+        if ! omarchy-sudo-docker --configured; then
+            if ! omarchy-sudo-docker; then
+                echo -e "• Docker sin sudo:      ${GREEN}✅ Habilitado y activo en esta sesión${NC}"
+            else
+                echo -e "• Docker sin sudo:      ${YELLOW}⚠️  Habilitado (requiere reiniciar para aplicar)${NC}"
+            fi
+        else
+            echo -e "• Docker sin sudo:      ${CYAN}🔒 Deshabilitado (seguridad Omarchy por defecto vía sudo/polkit)${NC}"
+        fi
+    elif id -nG "$USER" | grep -qw "docker"; then
         echo -e "• Grupo 'docker':       ${GREEN}✅ $USER pertenece al grupo${NC}"
     else
-        echo -e "• Grupo 'docker':       ${YELLOW}⚠️  $USER NO está en el grupo 'docker'${NC}"
+        echo -e "• Grupo 'docker':       ${CYAN}🔒 $USER NO está en 'docker' (usa sudo/polkit)${NC}"
     fi
 
     if [ -f /etc/docker/daemon.json ]; then
@@ -201,21 +215,28 @@ configure_docker_service() {
 }
 
 configure_docker_group() {
-    log_info "Configurando permisos del grupo 'docker'..."
-
-    if ! getent group docker >/dev/null; then
-        sudo groupadd docker
-        log_ok "Grupo 'docker' creado."
-    fi
-
-    if ! id -nG "$USER" | grep -qw "docker"; then
-        sudo usermod -aG docker "$USER"
-        log_ok "Usuario '$USER' añadido al grupo 'docker'."
-        echo ""
-        log_warn "Para usar Docker sin sudo en tu terminal actual, ejecuta: newgrp docker"
-        echo ""
+    if [ "$ENABLE_SUDOLESS" = true ]; then
+        if command -v omarchy-setup-security-sudoless-docker &>/dev/null; then
+            log_info "Configurando Docker sin sudo mediante omarchy-setup-security-sudoless-docker..."
+            omarchy-setup-security-sudoless-docker
+        else
+            if ! getent group docker >/dev/null; then
+                sudo groupadd docker
+            fi
+            if ! id -nG "$USER" | grep -qw "docker"; then
+                sudo usermod -aG docker "$USER"
+                log_ok "Usuario '$USER' añadido al grupo 'docker' (reinicia sesión o usa 'newgrp docker')."
+            else
+                log_ok "El usuario '$USER' ya pertenece al grupo 'docker'."
+            fi
+        fi
     else
-        log_ok "El usuario '$USER' ya pertenece al grupo 'docker'."
+        if command -v omarchy-sudo-docker &>/dev/null && omarchy-sudo-docker --configured; then
+            log_info "Seguridad Omarchy: Docker requiere sudo/polkit por defecto."
+            log_info "Para habilitar Docker sin sudo: Menú Omarchy > Configurar > Seguridad > Docker sin sudo (o usa --sudoless)."
+        else
+            log_ok "Docker sin sudo ya configurado para '$USER'."
+        fi
     fi
 }
 
@@ -335,6 +356,10 @@ main() {
                 ;;
             --enable-service)
                 ENABLE_SERVICE=true
+                shift
+                ;;
+            --sudoless)
+                ENABLE_SUDOLESS=true
                 shift
                 ;;
             -h|--help|help)

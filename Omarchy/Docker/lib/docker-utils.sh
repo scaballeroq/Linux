@@ -24,6 +24,7 @@ log_ok()    { echo -e "${GREEN}[OK]${NC}   $1"; }
 log_error() { echo -e "${RED}[ERR]${NC}  $1" >&2; }
 log_step()  { echo -e "${BLUE}>>${NC}    $1"; }
 
+DOCKER_CMD=()
 COMPOSE_CMD=()
 
 get_omarchy_version() {
@@ -40,10 +41,22 @@ init_compose_cmd() {
     if [ ${#COMPOSE_CMD[@]} -gt 0 ]; then
         return 0
     fi
+
+    local prefix=()
+    if command -v omarchy-sudo-docker &>/dev/null; then
+        if omarchy-sudo-docker; then
+            prefix=(sudo)
+        fi
+    elif [ "$EUID" -ne 0 ] && [ ! -w /var/run/docker.sock ] && ! id -nG "$USER" | grep -qw "docker"; then
+        prefix=(sudo)
+    fi
+
+    DOCKER_CMD=("${prefix[@]}" docker)
+
     if docker compose version &>/dev/null; then
-        COMPOSE_CMD=(docker compose)
+        COMPOSE_CMD=("${prefix[@]}" docker compose)
     elif command -v docker-compose &>/dev/null; then
-        COMPOSE_CMD=(docker-compose)
+        COMPOSE_CMD=("${prefix[@]}" docker-compose)
     else
         log_error "Docker Compose no está instalado."
         exit 1
@@ -52,14 +65,8 @@ init_compose_cmd() {
 
 ensure_docker_running() {
     init_compose_cmd
-    if docker info &>/dev/null; then
+    if "${DOCKER_CMD[@]}" info &>/dev/null; then
         return 0
-    fi
-
-    if ! id -nG "$USER" | grep -qw "docker"; then
-        log_error "El usuario '$USER' no pertenece al grupo 'docker'."
-        log_info "Ejecuta 'just docker-setup' y luego 'newgrp docker' (o reinicia sesión)."
-        exit 1
     fi
 
     if ! systemctl is-active docker.socket &>/dev/null && ! systemctl is-active docker.service &>/dev/null; then
@@ -144,8 +151,9 @@ cmd_create() {
     local compose_file="$project_dir/docker-compose.yml"
     [ -f "$compose_file" ] || compose_file="$project_dir/compose.yaml"
     if [ -f "$compose_file" ] && grep -q "proxy-net" "$compose_file" 2>/dev/null; then
-        if docker info &>/dev/null; then
-            docker network inspect proxy-net &>/dev/null || docker network create proxy-net >/dev/null 2>&1 || true
+        init_compose_cmd
+        if "${DOCKER_CMD[@]}" info &>/dev/null; then
+            "${DOCKER_CMD[@]}" network inspect proxy-net &>/dev/null || "${DOCKER_CMD[@]}" network create proxy-net >/dev/null 2>&1 || true
         fi
     fi
 
@@ -298,7 +306,10 @@ cmd_destroy() {
         fi
     fi
 
-    if docker info &>/dev/null; then
+    if docker info &>/dev/null 2>&1; then
+        init_compose_cmd
+        (cd "$project_dir" && "${COMPOSE_CMD[@]}" -p "$project" down -v --remove-orphans 2>/dev/null || true)
+    elif command -v sudo &>/dev/null; then
         init_compose_cmd
         (cd "$project_dir" && "${COMPOSE_CMD[@]}" -p "$project" down -v --remove-orphans 2>/dev/null || true)
     fi
@@ -323,8 +334,8 @@ cmd_clean() {
     fi
 
     log_step "Ejecutando limpieza segura de Docker..."
-    docker system prune -f
-    docker builder prune -f
+    "${DOCKER_CMD[@]}" system prune -f
+    "${DOCKER_CMD[@]}" builder prune -f
     log_ok "Limpieza completada."
 }
 
@@ -351,7 +362,7 @@ cmd_shared() {
     case "$action" in
         up|start)
             log_step "Iniciando servicios globales compartidos..."
-            docker network inspect proxy-net &>/dev/null || docker network create proxy-net >/dev/null 2>&1 || true
+            "${DOCKER_CMD[@]}" network inspect proxy-net &>/dev/null || "${DOCKER_CMD[@]}" network create proxy-net >/dev/null 2>&1 || true
             (cd "$SHARED_DIR" && "${COMPOSE_CMD[@]}" -p "shared-services" up -d "$@")
             log_ok "Servicios globales iniciados."
             (cd "$SHARED_DIR" && "${COMPOSE_CMD[@]}" -p "shared-services" ps)
@@ -380,7 +391,7 @@ cmd_shared() {
 }
 
 # =============================================================================
-# LAZYDOCKER UI
+# LAZYDOCKER UI & OMARCHY DOCKER DBs
 # =============================================================================
 cmd_lazy() {
     local project="${1:-}"
@@ -390,13 +401,18 @@ cmd_lazy() {
         exit 1
     fi
 
+    local launcher=(lazydocker)
+    if command -v omarchy-launch-docker-tui &>/dev/null; then
+        launcher=(omarchy-launch-docker-tui)
+    fi
+
     if [ -n "$project" ]; then
         local project_dir="$PROJECTS_DIR/$project"
         if [ -d "$project_dir" ]; then
-            cd "$project_dir" && lazydocker
+            cd "$project_dir" && "${launcher[@]}"
             return 0
         elif [ "$project" = "shared" ] || [ "$project" = "global" ]; then
-            cd "$SHARED_DIR" && lazydocker
+            cd "$SHARED_DIR" && "${launcher[@]}"
             return 0
         else
             log_error "Proyecto '$project' no encontrado en $PROJECTS_DIR"
@@ -404,7 +420,15 @@ cmd_lazy() {
         fi
     fi
 
-    lazydocker
+    "${launcher[@]}"
+}
+
+cmd_dbs() {
+    if ! command -v omarchy-install-docker-dbs &>/dev/null; then
+        log_error "omarchy-install-docker-dbs no está disponible en este sistema."
+        exit 1
+    fi
+    omarchy-install-docker-dbs "$@"
 }
 
 # =============================================================================
@@ -498,9 +522,10 @@ Gestión de Proyectos:
 
 Servicios Compartidos / Globales:
   shared <up|down|restart|logs|ps> Administrar Traefik, Keycloak, Postgres, Redis globales
+  dbs [DB...]                     Instalar bases de datos rápidas (vía omarchy-install-docker-dbs)
 
 Interfaz Gráfica / Mantenimiento:
-  lazy [nombre|shared]            Abrir Lazydocker (en el contexto del proyecto)
+  lazy [nombre|shared]            Abrir Lazydocker (usa omarchy-launch-docker-tui si aplica)
   clean [-y]                      Limpiar contenedores detenidos, imágenes huérfanas y caché
   doctor                          Diagnóstico completo de Docker, socket y Lazydocker
 
@@ -526,6 +551,7 @@ case "${1:-}" in
     destroy)          shift; cmd_destroy "$@" ;;
     clean|prune)      shift; cmd_clean "$@" ;;
     shared|global)    shift; cmd_shared "$@" ;;
+    dbs|db)           shift; cmd_dbs "$@" ;;
     lazy|lzd)         shift; cmd_lazy "$@" ;;
     list)             cmd_list ;;
     list-templates)   cmd_list_templates ;;
