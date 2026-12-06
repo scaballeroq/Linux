@@ -139,8 +139,8 @@ setup_lazydocker_config() {
     local script_dir
     script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
-    if [ -f "$script_dir/lazydocker-setup.sh" ]; then
-        bash "$script_dir/lazydocker-setup.sh"
+    if [ -f "$script_dir/lazydocker.sh" ]; then
+        bash "$script_dir/lazydocker.sh" --config
     fi
 }
 

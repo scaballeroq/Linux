@@ -6,7 +6,7 @@
 # Características:
 #   - Instala lazydocker desde el repositorio oficial [extra] (idempotente).
 #   - Diagnóstico rootless (--status) de paquete, socket Docker/Podman y config.
-#   - Despliega configuración personalizada vía Docker/install/lazydocker-setup.sh.
+#   - Despliega configuración personalizada en ~/.config/lazydocker/config.yml.
 #   - Opciones CLI: --status (-s), --config (-c), --uninstall, --help (-h).
 # ==============================================================================
 
@@ -85,6 +85,48 @@ show_status() {
     echo -e "${BOLD}=================================================================${NC}"
 }
 
+configure_lazydocker() {
+    local config_dir="${HOME}/.config/lazydocker"
+    local config_file="${config_dir}/config.yml"
+
+    mkdir -p "$config_dir"
+
+    if [ ! -f "$config_file" ]; then
+        cat > "$config_file" <<'EOF'
+gui:
+  scrollHeight: 2
+  theme:
+    activeBorderColor:
+      - green
+      - bold
+    inactiveBorderColor:
+      - white
+    selectedLineBgColor:
+      - blue
+  returnImmediately: false
+  wrapMainPanel: true
+  sidePanelWidth: 0.3333
+reporting: "off"
+checkForUpdates: false
+commandTemplates:
+  dockerCompose: docker compose
+customCommands:
+  containers:
+    - name: bash
+      attach: true
+      command: docker exec -it {{ .Container.ID }} /bin/bash
+      serviceNames: []
+    - name: sh
+      attach: true
+      command: docker exec -it {{ .Container.ID }} /bin/sh
+      serviceNames: []
+EOF
+        log_ok "Configuración de Lazydocker creada en $config_file"
+    else
+        log_info "Configuración de Lazydocker ya existe en $config_file"
+    fi
+}
+
 install_lazydocker() {
     if pacman -Q lazydocker &>/dev/null; then
         log_ok "lazydocker ya está instalado ($(pacman -Q lazydocker | awk '{print $2}'))."
@@ -103,9 +145,7 @@ install_lazydocker() {
         fi
     fi
 
-    if [ -x "$SCRIPT_DIR/lazydocker-setup.sh" ]; then
-        bash "$SCRIPT_DIR/lazydocker-setup.sh"
-    fi
+    configure_lazydocker
 }
 
 uninstall_lazydocker() {
@@ -127,12 +167,7 @@ case "${1:-install}" in
         show_status
         ;;
     -c|--config|config)
-        if [ -x "$SCRIPT_DIR/lazydocker-setup.sh" ]; then
-            bash "$SCRIPT_DIR/lazydocker-setup.sh"
-        else
-            log_err "No se encontró $SCRIPT_DIR/lazydocker-setup.sh"
-            exit 1
-        fi
+        configure_lazydocker
         ;;
     --uninstall|uninstall)
         uninstall_lazydocker

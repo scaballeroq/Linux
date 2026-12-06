@@ -215,7 +215,7 @@ docker-setup:
 
 # Configuración personalizada de Lazydocker
 lazydocker-setup:
-    ./Docker/install/lazydocker-setup.sh
+    ./Docker/install/lazydocker.sh --config
 
 # Iniciar servicios globales compartidos (Traefik, Keycloak, PostgreSQL, Redis)
 docker-shared-up:

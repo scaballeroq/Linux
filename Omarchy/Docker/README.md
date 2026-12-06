@@ -11,7 +11,7 @@ Docker/
 ├── README.md                 # Guía completa de uso y arquitectura
 ├── install/                  # Scripts de instalación y configuración
 │   ├── docker-setup.sh       # Configuración inicial, permisos de usuario y systemd
-│   └── lazydocker-setup.sh   # Configuración estética y atajos para Lazydocker
+│   └── lazydocker.sh         # Instalador, estado y configuración YAML para Lazydocker
 │
 ├── lib/
 │   └── docker-utils.sh       # CLI principal para gestionar proyectos (alias: dutils / docker-utils)
