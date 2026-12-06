@@ -46,13 +46,9 @@ security:
 fonts:
     ./Setup/fonts.sh
 
-# Configuración multi-monitor (LG 32" Principal, TV Sony 32" Derecha, Portátil Abajo)
-monitors:
-    ./Setup/monitors-setup.sh --apply
-
-# Diagnóstico de estado de monitores y sesión Wayland/Hyprland
+# Diagnóstico de estado de monitores y sesión Wayland/Hyprland (gestionado nativamente por Omarchy 4.6)
 monitors-status:
-    ./Setup/monitors-setup.sh --status
+    hyprctl monitors
 
 # Configuración modular de Bash (Aliases, Funciones, Entorno)
 bash-setup:

@@ -62,7 +62,7 @@ just setup-all
 just status
 
 # Ver estado de pantallas en Hyprland
-just monitors
+just monitors-status
 ```
 
 ### Recetas Individuales
@@ -99,5 +99,4 @@ Omarchy integra **UFW (Uncomplicated Firewall)** como cortafuegos predeterminado
 
 ## 📚 Documentación Adicional
 
-- [Configuración de Monitores y Workspaces en Hyprland](file:///home/caballero/Proyectos/Linux/Omarchy/CONFIGURACION_MONITORES_HYPRLAND.md)
 - [Reglas y Perfil del Agente Omarchy](file:///home/caballero/Proyectos/Linux/Omarchy/.agents/AGENTS.md)
