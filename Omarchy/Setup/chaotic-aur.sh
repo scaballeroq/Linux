@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ==============================================================================
 # chaotic-aur.sh - Gestor del Repositorio Chaotic-AUR y Optimizador de Pacman
-# Sistema: Arch Linux / Omarchy 4.5 (Hyprland Wayland)
+# Sistema: Arch Linux / Omarchy 4.6 (Hyprland Wayland)
 # Hardware: HP ProBook 455 G10 (AMD Ryzen 7 7730U Zen 3 / Barcelo-R 8C/16T)
 # Almacenamiento: SSD NVMe Kioxia KBG50ZNV512G / RAM 32 GB DDR4
 # ==============================================================================
@@ -57,6 +57,16 @@ MAKEPKG_CONF="/etc/makepkg.conf"
 MIRRORS_DIR="/etc/pacman.d"
 CHAOTIC_KEY_ID="3056513887B78AEB"
 
+get_omarchy_version() {
+    if command -v omarchy-version >/dev/null 2>&1; then
+        omarchy-version 2>/dev/null || echo "4.6"
+    elif [ -f /usr/share/omarchy/version ]; then
+        cat /usr/share/omarchy/version 2>/dev/null || echo "4.6"
+    else
+        echo "4.6"
+    fi
+}
+
 show_help() {
     cat << EOF
 ${BOLD}📦 Gestor del Repositorio Chaotic-AUR y Optimizador de Pacman (Omarchy)${NC}
@@ -78,15 +88,18 @@ EOF
 }
 
 show_status() {
-    local cpu_model threads kernel_ver aur_helper pacnew_count
-    cpu_model=$(grep -m1 "model name" /proc/cpuinfo | cut -d: -f2 | sed 's/^[ \t]*//')
+    local cpu_model threads kernel_ver aur_helper pacnew_count omarchy_ver omarchy_chan
+    cpu_model=$(grep -m1 "model name" /proc/cpuinfo 2>/dev/null | cut -d: -f2 | sed 's/^[ \t]*//' || echo "Desconocido")
     threads=$(nproc 2>/dev/null || echo "16")
     kernel_ver=$(uname -r)
+    omarchy_ver=$(get_omarchy_version)
+    omarchy_chan=$(omarchy-channel-current 2>/dev/null || echo "N/A")
 
     echo -e "${BOLD}=================================================================${NC}"
-    echo -e "🔍 ${BOLD}ESTADO DE REPOSITORIO CHAOTIC-AUR Y PACMAN - OMARCHY 4.5${NC}"
+    echo -e "🔍 ${BOLD}ESTADO DE REPOSITORIO CHAOTIC-AUR Y PACMAN - OMARCHY ${omarchy_ver}${NC}"
     echo -e "${BOLD}=================================================================${NC}"
     echo -e "• Estación de Trabajo:           HP ProBook 455 G10"
+    echo -e "• Sistema / Canal Omarchy:       ${CYAN}Omarchy ${omarchy_ver} (canal: ${omarchy_chan})${NC}"
     echo -e "• Procesador (CPU):              ${CYAN}${cpu_model} (${threads} hilos)${NC}"
     echo -e "• Kernel en Ejecución:           ${CYAN}${kernel_ver}${NC}"
     echo -e "• Arquitectura del Sistema:      $(uname -m)"
@@ -141,14 +154,16 @@ show_status() {
 
     echo "-----------------------------------------------------------------"
     # Opciones de pacman.conf
-    local parallel_down colors candy verbose check_space
+    local parallel_down colors candy verbose check_space download_user
     parallel_down=$(grep -E "^ParallelDownloads" "$PACMAN_CONF" 2>/dev/null || echo "Por defecto (1)")
     colors=$(grep -q "^Color" "$PACMAN_CONF" 2>/dev/null && echo "${GREEN}Habilitado${NC}" || echo "${YELLOW}Deshabilitado${NC}")
     candy=$(grep -q "^ILoveCandy" "$PACMAN_CONF" 2>/dev/null && echo "${GREEN}Habilitado${NC}" || echo "${YELLOW}Deshabilitado${NC}")
     verbose=$(grep -q "^VerbosePkgLists" "$PACMAN_CONF" 2>/dev/null && echo "${GREEN}Habilitado${NC}" || echo "${YELLOW}Deshabilitado${NC}")
     check_space=$(grep -q "^CheckSpace" "$PACMAN_CONF" 2>/dev/null && echo "${GREEN}Habilitado${NC}" || echo "${YELLOW}Deshabilitado${NC}")
+    download_user=$(grep -E "^DownloadUser" "$PACMAN_CONF" 2>/dev/null | awk -F= '{print $2}' | xargs || echo "root")
 
     echo -e "• Descargas concurrentes:        ${CYAN}${parallel_down}${NC}"
+    echo -e "• Usuario de descarga ALPM:      ${CYAN}${download_user}${NC}"
     echo -e "• Color / ILoveCandy:            ${colors} / ${candy}"
     echo -e "• VerbosePkgLists:               ${verbose}"
     echo -e "• Verificación de Espacio NVMe:  ${check_space}"
@@ -175,7 +190,9 @@ show_status() {
     while IFS= read -r f; do
         [ -n "$f" ] && pacnew_list+=("$f")
     done < <(find "$MIRRORS_DIR" -maxdepth 1 -name "*.pacnew" 2>/dev/null)
-    [ -f /etc/pacman.conf.pacnew ] && pacnew_list+=("/etc/pacman.conf.pacnew")
+    if [ -f /etc/pacman.conf.pacnew ]; then
+        pacnew_list+=("/etc/pacman.conf.pacnew")
+    fi
     pacnew_count=${#pacnew_list[@]}
 
     if [ "$pacnew_count" -gt 0 ]; then
@@ -222,12 +239,19 @@ setup_chaotic() {
     # 2. Comprobar e instalar paquetes del llavero y mirrorlist
     if [ ! -f "$MIRRORS_DIR/chaotic-mirrorlist" ] || ! pacman -Q chaotic-keyring &>/dev/null; then
         log_info "Instalando paquetes oficiales chaotic-keyring y chaotic-mirrorlist..."
-        $SUDO pacman -U --needed --noconfirm \
-            'https://cdn-mirror.chaotic.cx/chaotic-aur/chaotic-keyring.pkg.tar.zst' 2>/dev/null || true
-        $SUDO pacman -U --needed --noconfirm \
-            'https://cdn-mirror.chaotic.cx/chaotic-aur/chaotic-mirrorlist.pkg.tar.zst' 2>/dev/null || true
+        if ! $SUDO pacman -U --needed --noconfirm \
+            'https://cdn-mirror.chaotic.cx/chaotic-aur/chaotic-keyring.pkg.tar.zst' \
+            'https://cdn-mirror.chaotic.cx/chaotic-aur/chaotic-mirrorlist.pkg.tar.zst'; then
+            log_err "No se pudieron descargar o instalar chaotic-keyring / chaotic-mirrorlist."
+            return 1
+        fi
     else
         log_ok "Paquetes chaotic-keyring y chaotic-mirrorlist presentes."
+    fi
+
+    if [ ! -f "$MIRRORS_DIR/chaotic-mirrorlist" ]; then
+        log_err "Falta $MIRRORS_DIR/chaotic-mirrorlist; se omite añadir [chaotic-aur] a $PACMAN_CONF."
+        return 1
     fi
 
     # 3. Asegurar bloque [chaotic-aur] en pacman.conf
@@ -243,10 +267,17 @@ setup_chaotic() {
 remove_chaotic() {
     log_info "Deshabilitando repositorio Chaotic-AUR de $PACMAN_CONF..."
     if grep -q "^\[chaotic-aur\]" "$PACMAN_CONF"; then
-        # Eliminar sección [chaotic-aur] y su Include
-        $SUDO sed -i '/^\[chaotic-aur\]/,+1d' "$PACMAN_CONF"
-        # Limpiar líneas vacías consecutivas al final
-        $SUDO sed -i '${/^$/d;}' "$PACMAN_CONF"
+        # Eliminar sección [chaotic-aur] completa hasta la siguiente sección o línea vacía
+        local tmp_conf
+        tmp_conf=$(mktemp)
+        awk '
+            /^\[chaotic-aur\]/ { skip=1; next }
+            skip && /^\[/ { skip=0 }
+            skip && /^[[:space:]]*$/ { skip=0; next }
+            !skip { print }
+        ' "$PACMAN_CONF" > "$tmp_conf"
+        $SUDO install -m 0644 "$tmp_conf" "$PACMAN_CONF"
+        rm -f "$tmp_conf"
         log_ok "Repositorio [chaotic-aur] retirado de $PACMAN_CONF."
         log_info "Sincronizando índices de pacman..."
         $SUDO pacman -Sy
@@ -272,7 +303,7 @@ setup_pacman() {
         $SUDO sed -i '/^\[options\]/a Color' "$PACMAN_CONF"
     fi
 
-    # ILoveCandy (Estética visual en terminales Wayland: Kitty / Ghostty / Ptyxis)
+    # ILoveCandy (Estética visual en terminales Wayland: Foot / Ghostty / Kitty)
     if ! grep -q "^ILoveCandy" "$PACMAN_CONF"; then
         $SUDO sed -i '/^Color/a ILoveCandy' "$PACMAN_CONF" 2>/dev/null || true
     fi
@@ -303,7 +334,7 @@ setup_pacman() {
             echo 'MAKEFLAGS="-j$(nproc)"' | $SUDO tee -a "$MAKEPKG_CONF" > /dev/null
         fi
 
-        if grep -q "^COMPRESSZST=" "$MAKEPKG_CONF"; then
+        if grep -q "^COMPRESSZST=" "$MAKEPKG_CONF" && ! grep -qE "^COMPRESSZST=.*(-T0|--threads=0)" "$MAKEPKG_CONF"; then
             $SUDO sed -i 's/^COMPRESSZST=.*/COMPRESSZST=(zstd -c -z -q --threads=0 -)/' "$MAKEPKG_CONF"
         fi
         log_ok "makepkg.conf afinado con MAKEFLAGS=\"-j$(nproc)\" y compresión ZSTD multicore."
@@ -363,6 +394,13 @@ update_system() {
         fi
     fi
     log_ok "Sistema actualizado completamente."
+    if command -v omarchy-notification-send >/dev/null 2>&1; then
+        if [ "$EUID" -ne 0 ]; then
+            omarchy-notification-send "Sistema Omarchy actualizado correctamente" >/dev/null 2>&1 || true
+        elif [ -n "${SUDO_USER:-}" ] && [ "$SUDO_USER" != "root" ]; then
+            sudo -u "$SUDO_USER" omarchy-notification-send "Sistema Omarchy actualizado correctamente" >/dev/null 2>&1 || true
+        fi
+    fi
 }
 
 ACTION="${1:-setup}"
