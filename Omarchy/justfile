@@ -52,7 +52,11 @@ monitors-status:
 
 # Configuración modular de Bash (Aliases, Funciones, Entorno)
 bash-setup:
-    ./Bash.Setup/setup.sh
+    ./Setup/bash-setup.sh
+
+# Diagnóstico de módulos Bash.Setup e integración con Omarchy 4.6
+bash-status:
+    ./Setup/bash-setup.sh --status
 
 # Información estética del sistema (Fastfetch)
 fastfetch:

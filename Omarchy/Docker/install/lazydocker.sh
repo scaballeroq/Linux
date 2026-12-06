@@ -76,11 +76,21 @@ show_status() {
     fi
 
     if [ -S /var/run/docker.sock ]; then
-        echo -e "• Socket Docker:        ${GREEN}✅ Activo (/var/run/docker.sock)${NC}"
+        if systemctl is-active docker.service &>/dev/null; then
+            echo -e "• Socket Docker:        ${GREEN}✅ Activo (/var/run/docker.sock, daemon en ejecución)${NC}"
+        else
+            echo -e "• Socket Docker:        ${GREEN}✅ Listo (/var/run/docker.sock, activación bajo demanda)${NC}"
+        fi
     elif [ -S "${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/podman/podman.sock" ]; then
         echo -e "• Socket Podman:        ${GREEN}✅ Activo (compatible con DOCKER_HOST)${NC}"
     else
         echo -e "• Socket Contenedores:  ${YELLOW}⚪ Inactivo (Docker/Podman no iniciado)${NC}"
+    fi
+
+    if id -nG "$USER" | grep -qw "docker"; then
+        echo -e "• Permisos grupo:       ${GREEN}✅ $USER en grupo 'docker'${NC}"
+    else
+        echo -e "• Permisos grupo:       ${YELLOW}⚠️  $USER no está en grupo 'docker' (ejecuta: just docker-setup)${NC}"
     fi
     echo -e "${BOLD}=================================================================${NC}"
 }

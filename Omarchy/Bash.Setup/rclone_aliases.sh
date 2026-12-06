@@ -4,8 +4,9 @@
 # Este archivo contiene atajos para comandos de rclone, facilitando la
 # sincronización con servicios en la nube como Google Drive.
 
-# Evitar ejecución en subshells y sesiones no interactivas
+# Evitar ejecución en subshells y sesiones no interactivas (o si rclone no está instalado)
 [[ $- != *i* ]] && return 0 2>/dev/null || true
+command -v rclone &>/dev/null || return 0 2>/dev/null || true
 
 # 1. Asegurar que el directorio de logs existe
 RCLONE_LOG_DIR="$HOME/Workspace/rclone_logs"
@@ -30,7 +31,7 @@ alias gdrive-videos="rclone sync \"\$HOME/Vídeos\" \"GoogleDrive:Vídeos\" $RCL
 alias gdrive-kdenlive="rclone sync \"\$HOME/Workspace/Kdenlive/\" \"GoogleDrive:Workspace/Kdenlive\" $RCLONE_OPTS --log-file \"$RCLONE_LOG_DIR/rclone_kdenlive.log\""
 alias gdrive-repos="rclone sync \"\$HOME/Proyectos\" \"GoogleDrive:Proyectos\" $RCLONE_OPTS --include \"*.zip\" --log-file \"$RCLONE_LOG_DIR/rclone_repos.log\""
 alias gdrive-repos-debian="rclone sync \"\$HOME/Proyectos/Debian\" \"GoogleDrive:Proyectos/Debian\" $RCLONE_OPTS --log-file \"$RCLONE_LOG_DIR/rclone_repos_debian.log\""
-alias gdrive-repos-omarchy="rclone sync \"\$HOME/Proyectos/Linux/Omarchy\" \"GoogleDrive:Proyectos/Omarchy\" $RCLONE_OPTS --log-file \"$RCLONE_LOG_DIR/rclone_repos_omarchy.log\""
+alias gdrive-repos-omarchy="rclone sync \"\$HOME/Work/Linux/Omarchy\" \"GoogleDrive:Proyectos/Omarchy\" $RCLONE_OPTS --log-file \"$RCLONE_LOG_DIR/rclone_repos_omarchy.log\""
 alias gdrive-repos-loladelacamara="rclone sync \"\$HOME/Proyectos/loladelacamara.es\" \"GoogleDrive:Proyectos/loladelacamara.es\" $RCLONE_OPTS --log-file \"$RCLONE_LOG_DIR/rclone_repos_loladelacamara.log\""
 
 # -----------------------------------------------------------------------------
@@ -47,7 +48,7 @@ alias dry-gdrive-videos="rclone sync \"\$HOME/Vídeos\" \"GoogleDrive:Vídeos\" 
 alias dry-gdrive-kdenlive="rclone sync \"\$HOME/Workspace/Kdenlive/\" \"GoogleDrive:Workspace/Kdenlive\" $RCLONE_OPTS --dry-run"
 alias dry-gdrive-repos="rclone sync \"\$HOME/Proyectos\" \"GoogleDrive:Proyectos\" $RCLONE_OPTS --include \"*.zip\" --dry-run"
 alias dry-gdrive-repos-debian="rclone sync \"\$HOME/Proyectos/Debian\" \"GoogleDrive:Proyectos/Debian\" $RCLONE_OPTS --dry-run"
-alias dry-gdrive-repos-omarchy="rclone sync \"\$HOME/Proyectos/Linux/Omarchy\" \"GoogleDrive:Proyectos/Omarchy\" $RCLONE_OPTS --dry-run"
+alias dry-gdrive-repos-omarchy="rclone sync \"\$HOME/Work/Linux/Omarchy\" \"GoogleDrive:Proyectos/Omarchy\" $RCLONE_OPTS --dry-run"
 
 # -----------------------------------------------------------------------------
 # 4. GOOGLE DRIVE (DOWNLOAD) - BAJAR DE LA NUBE
@@ -63,7 +64,7 @@ alias gdrive-videos-down="rclone sync \"GoogleDrive:Vídeos\" \"\$HOME/Vídeos\"
 alias gdrive-kdenlive-down="rclone sync \"GoogleDrive:Workspace/Kdenlive/\" \"\$HOME/Workspace/Kdenlive/\" $RCLONE_OPTS --log-file \"$RCLONE_LOG_DIR/rclone_kdenlive_down.log\""
 alias gdrive-repos-down="rclone sync \"GoogleDrive:Proyectos\" \"\$HOME/Proyectos\" $RCLONE_OPTS --include \"*.zip\" --log-file \"$RCLONE_LOG_DIR/rclone_repos_down.log\""
 alias gdrive-repos-debian-down="rclone sync \"GoogleDrive:Proyectos/Debian\" \"\$HOME/Proyectos/Debian\" $RCLONE_OPTS --log-file \"$RCLONE_LOG_DIR/rclone_repos_debian_down.log\""
-alias gdrive-repos-omarchy-down="rclone sync \"GoogleDrive:Proyectos/Omarchy\" \"\$HOME/Proyectos/Linux/Omarchy\" $RCLONE_OPTS --log-file \"$RCLONE_LOG_DIR/rclone_repos_omarchy_down.log\""
+alias gdrive-repos-omarchy-down="rclone sync \"GoogleDrive:Proyectos/Omarchy\" \"\$HOME/Work/Linux/Omarchy\" $RCLONE_OPTS --log-file \"$RCLONE_LOG_DIR/rclone_repos_omarchy_down.log\""
 
 # -----------------------------------------------------------------------------
 # 5. ONEDRIVE (DOWNLOAD) - BAJAR DE LA NUBE

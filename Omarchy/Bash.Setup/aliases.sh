@@ -7,9 +7,9 @@
 # 1. NAVEGACIÓN
 # -----------------------------------------------------------------------------
 alias ~='cd ~'
-alias repos='cd ~/Projects'
-alias omarchy-dir='cd ~/Projects/Linux/Omarchy'
-alias arch-dir='cd ~/Projects/Linux/ArchLinux'
+alias repos='cd ~/Work'
+alias omarchy-dir='cd ~/Work/Linux/Omarchy'
+alias linux-dir='cd ~/Work/Linux'
 
 # -----------------------------------------------------------------------------
 # 2. LISTADO DE ARCHIVOS (ls / eza)
@@ -107,8 +107,8 @@ check-kernel-update() {
     echo "📌 Última versión en Kernel.org: v$latest_kernel"
     echo "================================================================="
     if [[ "$active_kernel" != *"$latest_kernel"* ]]; then
-        echo "💡 Hay una versión más reciente disponible. Para actualizar ejecuta:"
-        echo "   sudo pacman -Syu linux"
+        echo "💡 Hay una versión más reciente disponible. Para actualizar en Omarchy ejecuta:"
+        echo "   omarchy-update  (o: sudo pacman -Syu linux-omarchy)"
     else
         echo "✅ Tu kernel está actualizado a la última versión estable."
     fi
@@ -131,20 +131,26 @@ alias update-antigravity-ide='sudo /usr/local/bin/update-antigravity-ide'
 alias update-antigravity-cli='$HOME/.local/bin/update-antigravity-cli'
 
 # -----------------------------------------------------------------------------
-# 9. CORTAFUEGOS (FIREWALLD EXCLUSIVO)
+# 9. CORTAFUEGOS (UFW predeterminado en Omarchy 4.6 / Firewalld si activo)
 # -----------------------------------------------------------------------------
-alias fw='sudo firewall-cmd'
-alias fw-status='sudo firewall-cmd --state'
-alias fw-list='sudo firewall-cmd --list-all'
-alias fw-reload='sudo firewall-cmd --reload'
+if command -v ufw &> /dev/null && systemctl is-active --quiet ufw 2>/dev/null; then
+    alias fw='sudo ufw'
+    alias fw-status='sudo ufw status verbose'
+    alias fw-list='sudo ufw status numbered'
+    alias fw-reload='sudo ufw reload'
+elif command -v firewall-cmd &> /dev/null; then
+    alias fw='sudo firewall-cmd'
+    alias fw-status='sudo firewall-cmd --state'
+    alias fw-list='sudo firewall-cmd --list-all'
+    alias fw-reload='sudo firewall-cmd --reload'
+fi
 
 # -----------------------------------------------------------------------------
-# 10. WAYLAND / HYPRLAND / OMARCHY 4.5
+# 10. WAYLAND / HYPRLAND / OMARCHY 4.6
 # -----------------------------------------------------------------------------
 alias hypr-reload='hyprctl reload'
 alias hypr-monitors='hyprctl monitors'
 alias hypr-workspaces='hyprctl workspaces'
-alias omarchy-restart-shell='omarchy restart shell'
 alias omarchy-menu='omarchy'
 
 # -----------------------------------------------------------------------------

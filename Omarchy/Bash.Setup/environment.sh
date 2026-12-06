@@ -17,10 +17,10 @@ else
     export VISUAL='nano'
 fi
 
-export PAGER='less'
+export PAGER="${PAGER:-less}"
 
 # Opciones para 'less' (colores, búsqueda insensible a mayúsculas si todo es minúscula)
-export LESS='-R -i'
+export LESS="${LESS:--R -i}"
 
 # Colores para 'man' usando less (estilo moderno)
 export LESS_TERMCAP_mb=$'\E[1;31m'
@@ -56,8 +56,8 @@ elif [ -d "/etc/alternatives/jre_openjdk" ]; then
     export JAVA_HOME="/etc/alternatives/jre_openjdk"
 fi
 
-# Forzar Wayland nativo en aplicaciones Electron (VS Code, Antigravity, Discord, Obsidian)
-export ELECTRON_OZONE_PLATFORM_HINT="auto"
+# Forzar Wayland nativo en aplicaciones Electron (respeta configuración de Omarchy 4.6)
+export ELECTRON_OZONE_PLATFORM_HINT="${ELECTRON_OZONE_PLATFORM_HINT:-wayland}"
 
 # -----------------------------------------------------------------------------
 # 3. PATH PERSONALIZADO (Sin duplicados)
@@ -74,8 +74,8 @@ done
 # -----------------------------------------------------------------------------
 # 4. RUNTIMES Y CONTENEDORES
 # -----------------------------------------------------------------------------
-# Activación de MISE (Gestor de versiones de lenguajes)
-if command -v mise &> /dev/null; then
+# Activación de MISE (solo si no fue activado ya por Omarchy default/bash/init)
+if command -v mise &> /dev/null && [ -z "${__MISE_ORIG_PATH:-}" ]; then
     if [ -n "${BASH_VERSION:-}" ]; then
         eval "$(mise activate bash)"
     elif [ -n "${ZSH_VERSION:-}" ]; then
@@ -86,10 +86,12 @@ fi
 # Soporte para GPG en la terminal (seguro para subshells y no-TTY)
 export GPG_TTY="$(tty 2>/dev/null || true)"
 
-# Podman Rootless Docker Host compatibility
-if [ -S "$XDG_RUNTIME_DIR/podman/podman.sock" ]; then
-    export DOCKER_HOST="unix://$XDG_RUNTIME_DIR/podman/podman.sock"
+# Podman Rootless Docker Host compatibility (solo si no hay socket Docker activo)
+_podman_sock="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/podman/podman.sock"
+if [ -S "$_podman_sock" ] && [ ! -S /var/run/docker.sock ]; then
+    export DOCKER_HOST="unix://$_podman_sock"
 fi
+unset _podman_sock
 
 # -----------------------------------------------------------------------------
 # 5. VIRTUALIZACIÓN Y VARIOS

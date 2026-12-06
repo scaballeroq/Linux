@@ -16,17 +16,13 @@
 [[ $- != *i* ]] && return 0 2>/dev/null || true
 
 # ------------------------------------------------------------------------------
-# 1. RESOLUCIÓN DEL MOTOR JAVASCRIPT (Requerido por yt-dlp para firmas YouTube)
+# 1. RESOLUCIÓN DEL MOTOR JAVASCRIPT (Omarchy 4.6 ya define --js-runtimes node en /etc/yt-dlp.conf)
 # ------------------------------------------------------------------------------
 JS_RUNTIME=""
 if command -v deno &> /dev/null; then
     JS_RUNTIME="--js-runtimes deno"
-elif command -v mise &> /dev/null && mise which deno &>/dev/null; then
-    JS_RUNTIME="--js-runtimes deno:$(mise which deno 2>/dev/null)"
 elif command -v node &> /dev/null; then
     JS_RUNTIME="--js-runtimes node"
-elif command -v mise &> /dev/null && mise which node &>/dev/null; then
-    JS_RUNTIME="--js-runtimes node:$(mise which node 2>/dev/null)"
 fi
 
 # ------------------------------------------------------------------------------

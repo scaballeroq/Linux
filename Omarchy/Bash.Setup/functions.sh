@@ -303,4 +303,4 @@ img2png() {
 #echo "   💻 Sistema: psgrep, duh, hg"
 #echo "   💾 Disco: iso2sd, format-drive"
 #echo "   🎬 Multimedia: webm2mp4, transcode-video-*, img2*"
-echo "✅ Funciones cargadas"
+# Carga silenciosa para no interferir con subshells no interactivas (scp/rsync/IDE)
