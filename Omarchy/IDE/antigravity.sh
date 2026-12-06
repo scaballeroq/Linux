@@ -736,16 +736,20 @@ uninstall_app() {
 
     if [ -x "$HELPER_PATH" ]; then
         if [ "$EUID" -ne 0 ]; then
-            sudo "$HELPER_PATH" --uninstall
+            sudo "$HELPER_PATH" --uninstall || true
         else
-            "$HELPER_PATH" --uninstall
+            "$HELPER_PATH" --uninstall || true
         fi
-    else
-        echo "Eliminando archivos del sistema..."
-        sudo rm -rf "$INSTALL_ROOT" "$COMMAND_LINK" "$DESKTOP_FILE" "$ICON_FILE" "$PIXMAP_FILE" "$KIO_SYS_FILE"
-        rm -f "$KIO_USER_FILE" 2>/dev/null || true
-        rm -f "$NAUTILUS_SCRIPT_FILE" 2>/dev/null || true
     fi
+
+    echo "Eliminando archivos residuales del sistema..."
+    if [ "$EUID" -ne 0 ]; then
+        sudo rm -rf "$INSTALL_ROOT" "$COMMAND_LINK" "$HELPER_PATH" "$DESKTOP_FILE" "$ICON_FILE" "$PIXMAP_FILE" "$KIO_SYS_FILE"
+    else
+        rm -rf "$INSTALL_ROOT" "$COMMAND_LINK" "$HELPER_PATH" "$DESKTOP_FILE" "$ICON_FILE" "$PIXMAP_FILE" "$KIO_SYS_FILE"
+    fi
+    rm -f "$KIO_USER_FILE" 2>/dev/null || true
+    rm -f "$NAUTILUS_SCRIPT_FILE" 2>/dev/null || true
 
     # Refrescar bases de datos de escritorio e iconos
     command -v update-desktop-database >/dev/null 2>&1 && update-desktop-database /usr/share/applications >/dev/null 2>&1 || true
