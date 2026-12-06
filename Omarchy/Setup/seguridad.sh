@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ==============================================================================
 #  seguridad.sh - Endurecimiento de Seguridad, Red y UFW por Defecto
-#  Sistema: Arch Linux / Omarchy (Hyprland Wayland)
+#  Sistema: Arch Linux / Omarchy 4.6 (Hyprland Wayland)
 #  Entorno: HP ProBook 455 G10 (AMD Ryzen 7 7730U / Podman Rootless / Libvirt)
 # ==============================================================================
 # Características:
@@ -66,6 +66,27 @@ RESOLVED_DROPIN_DIR="/etc/systemd/resolved.conf.d"
 RESOLVED_DROPIN_FILE="$RESOLVED_DROPIN_DIR/99-dns-over-tls.conf"
 UFW_DEFAULT_CONFIG="/etc/default/ufw"
 
+get_omarchy_version() {
+    if command -v omarchy-version >/dev/null 2>&1; then
+        omarchy-version 2>/dev/null || echo "4.6"
+    elif [ -f /usr/share/omarchy/version ]; then
+        cat /usr/share/omarchy/version 2>/dev/null || echo "4.6"
+    else
+        echo "4.6"
+    fi
+}
+
+notify_omarchy() {
+    local msg="$1"
+    if command -v omarchy-notification-send >/dev/null 2>&1; then
+        if [ "$EUID" -ne 0 ]; then
+            omarchy-notification-send "$msg" >/dev/null 2>&1 || true
+        elif [ -n "${SUDO_USER:-}" ] && [ "$SUDO_USER" != "root" ]; then
+            sudo -u "$SUDO_USER" omarchy-notification-send "$msg" >/dev/null 2>&1 || true
+        fi
+    fi
+}
+
 ACTION="apply"
 DEV_PORTS_ACTION="none"
 COCKPIT_ACTION=false
@@ -121,8 +142,10 @@ EOF
 }
 
 show_status() {
+    local omarchy_ver
+    omarchy_ver=$(get_omarchy_version)
     echo -e "${BOLD}======================================================================${NC}"
-    echo -e "  🛡️  ${BOLD}ESTADO DE SEGURIDAD Y CORTAFUEGOS UFW - OMARCHY WORKSTATION${NC}"
+    echo -e "  🛡️  ${BOLD}ESTADO DE SEGURIDAD Y CORTAFUEGOS UFW - OMARCHY ${omarchy_ver}${NC}"
     echo -e "${BOLD}======================================================================${NC}"
 
     # 1. Estado de UFW
@@ -194,6 +217,11 @@ show_status() {
         dot_state=$(resolvectl status 2>/dev/null | grep -o -E "[-+]?DNSOverTLS(=[a-zA-Z]+)?" | head -n1 || echo "N/A")
         echo -e "  • Estado en vivo DNSOverTLS: ${CYAN}${dot_state}${NC}"
     fi
+    if [[ -f "/etc/sysctl.d/99-omarchy-sysctl.conf" ]]; then
+        local cc
+        cc=$(cat /proc/sys/net/ipv4/tcp_congestion_control 2>/dev/null || echo "N/A")
+        echo -e "  • Control congestión TCP:    ${CYAN}${cc}${NC} (Omarchy 99-omarchy-sysctl.conf)"
+    fi
     echo -e "${BOLD}======================================================================${NC}"
 }
 
@@ -204,12 +232,12 @@ manage_dev_ports() {
     local mode="$1"
     if [[ "$mode" == "open" ]]; then
         log_info "Habilitando puertos locales de desarrollo en UFW: ${DEV_PORTS[*]}..."
-        $SUDO ufw allow 3000/tcp comment 'Dev Next/React' >/dev/null 2>&1 || true
-        $SUDO ufw allow 5173/tcp comment 'Dev Vite' >/dev/null 2>&1 || true
-        $SUDO ufw allow 8000/tcp comment 'Dev FastAPI/Django' >/dev/null 2>&1 || true
-        $SUDO ufw allow 8080/tcp comment 'Dev Web Proxy' >/dev/null 2>&1 || true
+        for p in "${DEV_PORTS[@]}"; do
+            $SUDO ufw allow "$p" comment 'Dev Port' >/dev/null 2>&1 || true
+        done
         $SUDO ufw reload >/dev/null 2>&1 || true
         log_ok "Puertos de desarrollo abiertos en UFW."
+        notify_omarchy "Puertos de desarrollo abiertos en UFW (${DEV_PORTS[*]})"
     elif [[ "$mode" == "close" ]]; then
         log_info "Cerrando puertos locales de desarrollo en UFW..."
         for p in "${DEV_PORTS[@]}"; do
@@ -217,6 +245,7 @@ manage_dev_ports() {
         done
         $SUDO ufw reload >/dev/null 2>&1 || true
         log_ok "Puertos de desarrollo cerrados en UFW."
+        notify_omarchy "Puertos de desarrollo cerrados en UFW"
     fi
 }
 
@@ -357,7 +386,7 @@ fi
 # 6. CONFIGURACIÓN COMPLETA DE SEGURIDAD Y UFW POR DEFECTO
 # ------------------------------------------------------------------------------
 echo -e "${BOLD}======================================================================${NC}"
-echo -e "  🛡️  ${BOLD}CONFIGURANDO SEGURIDAD, RED Y UFW - OMARCHY WORKSTATION${NC}"
+echo -e "  🛡️  ${BOLD}CONFIGURANDO SEGURIDAD, RED Y UFW - OMARCHY $(get_omarchy_version)${NC}"
 echo -e "${BOLD}======================================================================${NC}"
 
 # Paso 1: Asegurar UFW y desactivar Firewalld para evitar colisiones
@@ -465,11 +494,11 @@ net.ipv6.conf.all.forwarding = 1
 net.ipv6.conf.all.accept_ra = 2
 net.ipv6.conf.default.accept_ra = 2
 
-# Protección contra ataques de red y spoofing de IP (Filtro inverso RFC 3704)
+# Protección contra ataques de red y spoofing de IP (Filtro inverso RFC 3704, modo loose compatible con Tailscale/Podman)
 net.ipv4.tcp_syncookies = 1
 net.ipv4.tcp_rfc1337 = 1
-net.ipv4.conf.all.rp_filter = 1
-net.ipv4.conf.default.rp_filter = 1
+net.ipv4.conf.all.rp_filter = 2
+net.ipv4.conf.default.rp_filter = 2
 
 # Ignorar paquetes de redirección ICMP maliciosos
 net.ipv4.conf.all.accept_redirects = 0
@@ -497,6 +526,7 @@ EOF
 
 $SUDO sysctl -p "$SYSCTL_SEC_FILE" >/dev/null 2>&1 || true
 log_ok "Parámetros sysctl de seguridad y Podman aplicados."
+notify_omarchy "Seguridad UFW, DNS-over-TLS y sysctl aplicados en Omarchy"
 
 echo ""
 show_status
