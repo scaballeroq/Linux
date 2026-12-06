@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ==============================================================================
 # antigravity.sh - Gestor e Instalador de Google Antigravity Desktop 2.0
-# Optimizado para Omarchy Workstation (Arch Linux + Hyprland Wayland)
+# Optimizado para Omarchy 4.6 (Arch Linux + Hyprland Wayland)
 # Hardware: HP ProBook 455 G10 | AMD Ryzen 7 7730U (Zen 3) | Radeon Graphics (Vega 8)
 # ==============================================================================
 # Características:
@@ -10,9 +10,9 @@
 #  - Detección inteligente de versión oficial (v2.x) evitando descargas redundantes.
 #  - Helper /usr/local/bin/update-antigravity con rollback atómico y sandboxing SUID 4755.
 #  - Extracción automática de icono nativo en alta resolución (512x512) desde app.asar.
-#  - Integración nativa Hyprland Wayland (flags Ozone auto, aceleración GPU Mesa RADV).
-#  - Menú contextual para Nautilus (GNOME Files) mediante scripts de usuario.
-#  - Detección de paquetes heredados o conflictos.
+#  - Integración nativa Omarchy 4.6 / Hyprland Wayland (Ozone auto, IME Wayland, Mesa RADV).
+#  - Menú contextual opcional para Nautilus/Dolphin si están presentes en el sistema.
+#  - Detección de paquetes heredados o conflictos (y estado de antigravity-cli).
 #  - Opciones completas: --status, --check, --force, --uninstall y --help.
 # ==============================================================================
 
@@ -36,6 +36,10 @@ ICON_FILE="/usr/share/icons/hicolor/512x512/apps/antigravity.png"
 PIXMAP_FILE="/usr/share/pixmaps/antigravity.png"
 DOWNLOAD_PAGE="https://antigravity.google/download"
 KIO_SYS_FILE="/usr/share/kio/servicemenus/open-in-antigravity.desktop"
+REQUIRED_PKGS=(
+    ca-certificates curl tar desktop-file-utils nss
+    libdrm mesa libsecret
+)
 
 case "$(uname -m)" in
 x86_64 | amd64)
@@ -76,6 +80,17 @@ run_as_user() {
     fi
 }
 
+# Obtener versión de Omarchy instalada
+get_omarchy_version() {
+    if command -v omarchy-version >/dev/null 2>&1; then
+        omarchy-version 2>/dev/null || echo "4.6"
+    elif [ -f /usr/share/omarchy/version ]; then
+        cat /usr/share/omarchy/version 2>/dev/null || echo "4.6"
+    else
+        echo "4.6"
+    fi
+}
+
 # Obtener versión instalada
 get_installed_version() {
     if [ -f "$INSTALL_ROOT/.linuxcapable-version" ]; then
@@ -88,27 +103,18 @@ get_installed_version() {
 # Obtener última versión remota oficial disponible
 get_remote_version() {
     local html version
-    html=$(curl -fsSL --compressed -A "Mozilla/5.0 (X11; Linux x86_64)" --retry 2 "$DOWNLOAD_PAGE" 2>/dev/null || true)
-    version=$(echo "$html" | grep -oP 'https://storage\.googleapis\.com/antigravity-public/antigravity-hub/\K[0-9.]+(?=-[0-9]+/linux-x64/Antigravity\.tar\.gz)' | head -n1 || true)
-    if [ -n "$version" ]; then
-        echo "$version"
-    else
-        # Fallback a última versión estable conocida si falla la red
-        echo "2.28.2"
-    fi
+    html=$(curl -fsSL --proto '=https' --proto-redir '=https' --compressed -A "Mozilla/5.0 (X11; Linux x86_64)" --retry 2 "$DOWNLOAD_PAGE" 2>/dev/null || true)
+    version=$(echo "$html" | grep -oP "https://storage\.googleapis\.com/antigravity-public/antigravity-hub/\K[0-9.]+(?=-[0-9]+/${PLATFORM}/Antigravity\.tar\.gz)" | head -n1 || true)
+    echo "$version"
 }
 
 # ------------------------------------------------------------------------------
 # Verificación idempotente de dependencias
 # ------------------------------------------------------------------------------
 check_dependencies() {
-    local pkgs=(
-        ca-certificates curl tar desktop-file-utils nss
-        libdrm mesa libsecret
-    )
     local missing=()
 
-    for pkg in "${pkgs[@]}"; do
+    for pkg in "${REQUIRED_PKGS[@]}"; do
         if ! pacman -Q "$pkg" &>/dev/null; then
             missing+=("$pkg")
         fi
@@ -143,8 +149,10 @@ show_status() {
     installed_v=$(get_installed_version)
     local remote_v
     remote_v=$(get_remote_version)
+    local omarchy_v
+    omarchy_v=$(get_omarchy_version)
 
-    echo -e "💻 ${BOLD}Sistema:${NC}          Arch Linux (Omarchy / Hyprland Wayland)"
+    echo -e "💻 ${BOLD}Sistema:${NC}          Arch Linux (Omarchy ${omarchy_v} | Hyprland Wayland)"
     echo -e "⚡ ${BOLD}Hardware:${NC}         AMD Ryzen 7 7730U | Radeon Graphics (Mesa RADV/VA-API)"
     echo -e "👤 ${BOLD}Usuario objetivo:${NC} $REAL_USER ($USER_HOME)"
     echo ""
@@ -158,9 +166,13 @@ show_status() {
         echo -e "  • Versión actual:     ${YELLOW}Ninguna${NC}"
     fi
 
-    echo -e "  • Última remota:      ${CYAN}v$remote_v${NC}"
+    if [ -n "$remote_v" ]; then
+        echo -e "  • Última remota:      ${CYAN}v$remote_v${NC}"
+    else
+        echo -e "  • Última remota:      ${YELLOW}No disponible (sin conexión)${NC}"
+    fi
 
-    if [ -n "$installed_v" ]; then
+    if [ -n "$installed_v" ] && [ -n "$remote_v" ]; then
         if [ "$installed_v" = "$remote_v" ]; then
             echo -e "  • Actualización:      ${GREEN}Al día con la versión más reciente${NC}"
         else
@@ -169,7 +181,7 @@ show_status() {
     fi
 
     echo ""
-    echo -e "${BOLD}⚠️  Detección de Paquetes Heredados / Conflictos:${NC}"
+    echo -e "${BOLD}⚠️  Detección de Paquetes Heredados / Complementos:${NC}"
     if pacman -Q antigravity &>/dev/null; then
         local legacy_ver
         legacy_ver=$(pacman -Q antigravity 2>/dev/null | awk '{print $2}')
@@ -178,6 +190,13 @@ show_status() {
         echo -e "    ${YELLOW}↳ Desinstalar con: ${BOLD}sudo pacman -Rns antigravity${NC}"
     else
         echo -e "  • Paquetes en conflicto: ${GREEN}✅ Limpio (No instalado en Pacman)${NC}"
+    fi
+    if pacman -Q antigravity-cli &>/dev/null; then
+        local cli_ver
+        cli_ver=$(pacman -Q antigravity-cli 2>/dev/null | awk '{print $2}')
+        echo -e "  • Antigravity CLI:       ${GREEN}Instalado (v$cli_ver)${NC}"
+    else
+        echo -e "  • Antigravity CLI:       ${YELLOW}No instalado${NC}"
     fi
 
     echo ""
@@ -221,19 +240,15 @@ show_status() {
     fi
 
     if [ -f "$NAUTILUS_SCRIPT_FILE" ]; then
-        echo -e "  • Menú Nautilus (GNOME):  ${GREEN}Activo ($NAUTILUS_SCRIPT_FILE)${NC}"
-    else
-        echo -e "  • Menú Nautilus (GNOME):  ${YELLOW}No instalado${NC}"
+        echo -e "  • Menú Nautilus:          ${GREEN}Activo ($NAUTILUS_SCRIPT_FILE)${NC}"
+    elif command -v nautilus >/dev/null 2>&1; then
+        echo -e "  • Menú Nautilus:          ${YELLOW}No instalado${NC}"
     fi
 
     echo ""
     echo -e "${BOLD}🧩 Dependencias del sistema (Pacman):${NC}"
-    local pkgs=(
-        ca-certificates curl tar desktop-file-utils nss
-        libdrm mesa libsecret
-    )
     local missing_count=0
-    for pkg in "${pkgs[@]}"; do
+    for pkg in "${REQUIRED_PKGS[@]}"; do
         if ! pacman -Q "$pkg" &>/dev/null; then
             ((missing_count++)) || true
         fi
@@ -329,8 +344,12 @@ fi
 
 if [ "$action" = "check" ]; then
     installed_version=$(cat "$install_root/.linuxcapable-version" 2>/dev/null || echo "")
-    html=$(curl -fsSL --compressed -A "Mozilla/5.0 (X11; Linux x86_64)" --retry 2 "$download_page" 2>/dev/null || true)
-    version=$(echo "$html" | grep -oP 'https://storage\.googleapis\.com/antigravity-public/antigravity-hub/\K[0-9.]+(?=-[0-9]+/linux-x64/Antigravity\.tar\.gz)' | head -n1 || true)
+    html=$(curl -fsSL --proto '=https' --proto-redir '=https' --compressed -A "Mozilla/5.0 (X11; Linux x86_64)" --retry 2 "$download_page" 2>/dev/null || true)
+    version=$(echo "$html" | grep -oP "https://storage\.googleapis\.com/antigravity-public/antigravity-hub/\K[0-9.]+(?=-[0-9]+/${platform}/Antigravity\.tar\.gz)" | head -n1 || true)
+    if [ -z "$version" ]; then
+        echo "No se pudo consultar la versión remota" >&2
+        exit 2
+    fi
     if [ -n "$installed_version" ] && [ "$installed_version" = "$version" ]; then
         echo "Al día: $installed_version"
         exit 0
@@ -586,13 +605,13 @@ with asar.open("rb") as archive:
     output.write_bytes(archive.read(int(icon["size"])))
 PY
 
-# Configuración del lanzador de escritorio optimizado para Wayland (Hyprland / Ozone) y GPU AMD Radeon
+# Configuración del lanzador de escritorio optimizado para Omarchy 4.6 (Hyprland / Ozone Wayland) y GPU AMD Radeon
 cat >"$desktop_staged" <<DESKTOP
 [Desktop Entry]
 Name=Google Antigravity
 Comment=Google Antigravity Desktop 2.0 Agent Platform
 GenericName=AI Agent Platform
-Exec=$command_link --ozone-platform-hint=auto --enable-features=WaylandWindowDecorations %U
+Exec=$command_link --ozone-platform-hint=auto --enable-features=WaylandWindowDecorations --enable-wayland-ime %U
 Icon=antigravity
 Terminal=false
 Type=Application
@@ -606,7 +625,7 @@ X-LinuxCapable-Managed=$managed_id
 [Desktop Action new-window]
 Name=Nueva ventana
 Name[en]=New Window
-Exec=$command_link --ozone-platform-hint=auto --enable-features=WaylandWindowDecorations --new-window %U
+Exec=$command_link --ozone-platform-hint=auto --enable-features=WaylandWindowDecorations --enable-wayland-ime --new-window %U
 DESKTOP
 desktop-file-validate "$desktop_staged"
 
@@ -643,17 +662,19 @@ mkdir -p "$(dirname "$pixmap_file")"
 ln -sf "$icon_file" "$pixmap_file"
 install -m 0644 "$desktop_staged" "$desktop_file"
 
-# Integración con Nautilus (GNOME Files) en el directorio de scripts del usuario
+# Integración opcional con Nautilus si está presente
 if [ -n "${SUDO_USER:-}" ] && [ "$SUDO_USER" != "root" ]; then
 	user_home=$(getent passwd "$SUDO_USER" | cut -d: -f6)
 	nautilus_scripts_dir="$user_home/.local/share/nautilus/scripts"
-	mkdir -p "$nautilus_scripts_dir"
-	cat <<'NAUTILUS_SCRIPT' > "$nautilus_scripts_dir/Abrir con Antigravity"
+	if command -v nautilus >/dev/null 2>&1 || [ -d "$user_home/.local/share/nautilus" ]; then
+		mkdir -p "$nautilus_scripts_dir"
+		cat <<'NAUTILUS_SCRIPT' > "$nautilus_scripts_dir/Abrir con Antigravity"
 #!/usr/bin/env bash
 exec /usr/local/bin/antigravity "$@"
 NAUTILUS_SCRIPT
-	chmod +x "$nautilus_scripts_dir/Abrir con Antigravity"
-	chown -R "$SUDO_USER:" "$nautilus_scripts_dir" 2>/dev/null || true
+		chmod +x "$nautilus_scripts_dir/Abrir con Antigravity"
+		chown -R "$SUDO_USER:" "$nautilus_scripts_dir" 2>/dev/null || true
+	fi
 fi
 
 # Compatibilidad secundaria opcional con Dolphin si el directorio existe
@@ -757,7 +778,12 @@ install_or_update() {
     local remote_v
     remote_v=$(get_remote_version)
 
-    echo -e "ℹ️  [2/3] Comprobando versiones (Local: ${CYAN}v${installed_v:-ninguna}${NC} | Remota: ${CYAN}v$remote_v${NC})..."
+    echo -e "ℹ️  [2/3] Comprobando versiones (Local: ${CYAN}v${installed_v:-ninguna}${NC} | Remota: ${CYAN}${remote_v:+v$remote_v}${remote_v:-no disponible}${NC})..."
+
+    if [ -z "$remote_v" ]; then
+        echo -e "${RED}❌ No se pudo obtener la versión remota desde $DOWNLOAD_PAGE (verifica tu conexión).${NC}" >&2
+        exit 1
+    fi
 
     if [ "$force_flag" != "yes" ] && [ -n "$installed_v" ] && [ "$installed_v" = "$remote_v" ] && [ -x "$INSTALL_ROOT/$EXPECTED_TOP_DIR/antigravity" ] && [ -L "$COMMAND_LINK" ]; then
         echo -e "${GREEN}✨ Antigravity Desktop v$installed_v ya se encuentra en su versión más reciente y configurado.${NC}"
@@ -772,27 +798,25 @@ install_or_update() {
         else
             sudo "$HELPER_PATH"
         fi
+        if command -v omarchy-notification-send >/dev/null 2>&1; then
+            run_as_user omarchy-notification-send "Google Antigravity actualizado a v$remote_v" >/dev/null 2>&1 || true
+        fi
     fi
 
-    # 4. Asegurar integración de Nautilus (GNOME Files)
-    run_as_user mkdir -p "$NAUTILUS_SCRIPTS_DIR"
-    cat <<'NAUTILUS_SCRIPT' | run_as_user tee "$NAUTILUS_SCRIPT_FILE" >/dev/null
+    # 4. Integraciones opcionales de gestor de archivos (solo si Nautilus o Dolphin están presentes)
+    if command -v nautilus >/dev/null 2>&1 || [ -d "$USER_HOME/.local/share/nautilus" ]; then
+        run_as_user mkdir -p "$NAUTILUS_SCRIPTS_DIR"
+        cat <<'NAUTILUS_SCRIPT' | run_as_user tee "$NAUTILUS_SCRIPT_FILE" >/dev/null
 #!/usr/bin/env bash
 exec /usr/local/bin/antigravity "$@"
 NAUTILUS_SCRIPT
-    run_as_user chmod +x "$NAUTILUS_SCRIPT_FILE"
+        run_as_user chmod +x "$NAUTILUS_SCRIPT_FILE"
+    fi
 
     # Compatibilidad secundaria opcional con Dolphin si el directorio existe
     if [ -f "$KIO_SYS_FILE" ] && [ -d "$USER_HOME/.local/share/kio" ]; then
         run_as_user mkdir -p "$KIO_USER_DIR"
         run_as_user cp -f "$KIO_SYS_FILE" "$KIO_USER_FILE" 2>/dev/null || true
-    fi
-
-    # Refrescar bases de datos de escritorio y caché de GNOME Shell
-    command -v update-desktop-database >/dev/null 2>&1 && update-desktop-database /usr/share/applications >/dev/null 2>&1 || true
-    command -v gtk-update-icon-cache >/dev/null 2>&1 && gtk-update-icon-cache -f -t -q /usr/share/icons/hicolor 2>/dev/null || true
-    if command -v kbuildsycoca6 &>/dev/null; then
-        run_as_user kbuildsycoca6 --noincremental 2>/dev/null || true
     fi
 
     echo -e "${BOLD}=================================================================${NC}"
@@ -801,7 +825,6 @@ NAUTILUS_SCRIPT
     if [ -x "$launcher" ]; then
         echo -e "${GREEN}✅ Antigravity Desktop verificado y disponible en:${NC} $launcher"
         echo -e "💡 Ejecutable: ${BOLD}antigravity${NC}"
-        echo -e "💡 Nautilus: Click derecho en carpetas -> 'Abrir en Antigravity'"
     else
         echo -e "${YELLOW}ℹ️  Instalación lista. Para iniciar la descarga use './IDE/antigravity.sh' con privilegios o '--force'.${NC}"
     fi
@@ -871,7 +894,10 @@ case "$ACTION" in
     check)
         installed_v=$(get_installed_version)
         remote_v=$(get_remote_version)
-        if [ -n "$installed_v" ] && [ "$installed_v" = "$remote_v" ]; then
+        if [ -z "$remote_v" ]; then
+            echo "No se pudo consultar la versión remota" >&2
+            exit 2
+        elif [ -n "$installed_v" ] && [ "$installed_v" = "$remote_v" ]; then
             echo "Antigravity Desktop está al día (v$installed_v)"
             exit 0
         else

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ==============================================================================
 # antigravity-ide.sh - Gestor e Instalador de Google Antigravity IDE Engine
-# Optimizado para Omarchy Workstation (Arch Linux + Hyprland Wayland)
+# Optimizado para Omarchy 4.6 (Arch Linux + Hyprland Wayland)
 # Hardware: HP ProBook 455 G10 | AMD Ryzen 7 7730U (Zen 3) | Radeon Graphics (Vega 8)
 # ==============================================================================
 # Características:
@@ -9,8 +9,9 @@
 #  - Verificación idempotente de dependencias Pacman.
 #  - Detección inteligente de versión: evita descargar si ya está al día.
 #  - Helper /usr/local/bin/update-antigravity-ide modular con rollback atómico.
-#  - Integración nativa con Hyprland Wayland (Ozone auto, decoraciones nativas).
-#  - Menú contextual para Nautilus (GNOME Files) mediante scripts de usuario.
+#  - Integración nativa Omarchy 4.6 / Hyprland Wayland (Ozone auto, IME Wayland).
+#  - Sincronización automática de fuente de terminal con omarchy-font-current.
+#  - Menú contextual opcional para Nautilus/Dolphin si están presentes en el sistema.
 #  - Permisos correctos de SUID para chrome-sandbox (4755).
 #  - Opciones de estado (--status), comprobación (--check), forzado (--force) y desinstalación (--uninstall).
 # ==============================================================================
@@ -36,6 +37,23 @@ ICON_FILE="/usr/share/icons/hicolor/512x512/apps/antigravity-ide.png"
 PIXMAP_FILE="/usr/share/pixmaps/antigravity-ide.png"
 DOWNLOAD_PAGE="https://antigravity.google/download"
 KIO_SYS_FILE="/usr/share/kio/servicemenus/open-in-antigravity-ide.desktop"
+REQUIRED_PKGS=(
+    ca-certificates curl tar desktop-file-utils nss
+    libdrm mesa libsecret
+)
+
+case "$(uname -m)" in
+x86_64 | amd64)
+    PLATFORM="linux-x64"
+    ;;
+aarch64 | arm64)
+    PLATFORM="linux-arm"
+    ;;
+*)
+    echo -e "${RED}❌ Arquitectura no soportada: $(uname -m)${NC}" >&2
+    exit 1
+    ;;
+esac
 
 # Detección de usuario real
 if [ -n "${SUDO_USER:-}" ] && [ "$SUDO_USER" != "root" ]; then
@@ -61,6 +79,17 @@ run_as_user() {
     fi
 }
 
+# Obtener versión de Omarchy instalada
+get_omarchy_version() {
+    if command -v omarchy-version >/dev/null 2>&1; then
+        omarchy-version 2>/dev/null || echo "4.6"
+    elif [ -f /usr/share/omarchy/version ]; then
+        cat /usr/share/omarchy/version 2>/dev/null || echo "4.6"
+    else
+        echo "4.6"
+    fi
+}
+
 # Obtener versión instalada
 get_installed_version() {
     if [ -f "$INSTALL_ROOT/.linuxcapable-version" ]; then
@@ -73,27 +102,18 @@ get_installed_version() {
 # Obtener última versión remota oficial disponible
 get_remote_version() {
     local html version
-    html=$(curl -fsSL --compressed -A "Mozilla/5.0 (X11; Linux x86_64)" --retry 2 "$DOWNLOAD_PAGE" 2>/dev/null || true)
-    version=$(echo "$html" | grep -oP 'https://edgedl\.me\.gvt1\.com/edgedl/release2/j0qc3/antigravity/stable/\K[0-9.]+(?=-[0-9]+/linux-x64/Antigravity)' | head -n1 || true)
-    if [ -n "$version" ]; then
-        echo "$version"
-    else
-        # Fallback a última versión estable conocida si falla la red
-        echo "2.6.0"
-    fi
+    html=$(curl -fsSL --proto '=https' --proto-redir '=https' --compressed -A "Mozilla/5.0 (X11; Linux x86_64)" --retry 2 "$DOWNLOAD_PAGE" 2>/dev/null || true)
+    version=$(echo "$html" | grep -oP "https://edgedl\.me\.gvt1\.com/edgedl/release2/j0qc3/antigravity/stable/\K[0-9.]+(?=-[0-9]+/${PLATFORM}/Antigravity)" | head -n1 || true)
+    echo "$version"
 }
 
 # ------------------------------------------------------------------------------
 # Verificación idempotente de dependencias
 # ------------------------------------------------------------------------------
 check_dependencies() {
-    local pkgs=(
-        ca-certificates curl tar desktop-file-utils nss
-        libdrm mesa libsecret
-    )
     local missing=()
 
-    for pkg in "${pkgs[@]}"; do
+    for pkg in "${REQUIRED_PKGS[@]}"; do
         if ! pacman -Q "$pkg" &>/dev/null; then
             missing+=("$pkg")
         fi
@@ -128,8 +148,10 @@ show_status() {
     installed_v=$(get_installed_version)
     local remote_v
     remote_v=$(get_remote_version)
+    local omarchy_v
+    omarchy_v=$(get_omarchy_version)
 
-    echo -e "💻 ${BOLD}Sistema:${NC}          Arch Linux (Omarchy / Hyprland Wayland)"
+    echo -e "💻 ${BOLD}Sistema:${NC}          Arch Linux (Omarchy ${omarchy_v} | Hyprland Wayland)"
     echo -e "⚡ ${BOLD}Hardware:${NC}         AMD Ryzen 7 7730U | Radeon Graphics (Mesa RADV/VA-API)"
     echo -e "👤 ${BOLD}Usuario objetivo:${NC} $REAL_USER ($USER_HOME)"
 
@@ -141,9 +163,13 @@ show_status() {
         echo -e "🏷️  ${BOLD}Versión actual:${NC}   ${YELLOW}Ninguna${NC}"
     fi
 
-    echo -e "🌐 ${BOLD}Última remota:${NC}    ${CYAN}v$remote_v${NC}"
+    if [ -n "$remote_v" ]; then
+        echo -e "🌐 ${BOLD}Última remota:${NC}    ${CYAN}v$remote_v${NC}"
+    else
+        echo -e "🌐 ${BOLD}Última remota:${NC}    ${YELLOW}No disponible (sin conexión)${NC}"
+    fi
 
-    if [ -n "$installed_v" ]; then
+    if [ -n "$installed_v" ] && [ -n "$remote_v" ]; then
         if [ "$installed_v" = "$remote_v" ]; then
             echo -e "✨ ${BOLD}Actualización:${NC}    ${GREEN}Al día con la versión más reciente${NC}"
         else
@@ -192,19 +218,15 @@ show_status() {
     fi
 
     if [ -f "$NAUTILUS_SCRIPT_FILE" ]; then
-        echo -e "  • Menú Nautilus (GNOME):  ${GREEN}Activo ($NAUTILUS_SCRIPT_FILE)${NC}"
-    else
-        echo -e "  • Menú Nautilus (GNOME):  ${YELLOW}No instalado${NC}"
+        echo -e "  • Menú Nautilus:          ${GREEN}Activo ($NAUTILUS_SCRIPT_FILE)${NC}"
+    elif command -v nautilus >/dev/null 2>&1; then
+        echo -e "  • Menú Nautilus:          ${YELLOW}No instalado${NC}"
     fi
 
     echo ""
     echo -e "${BOLD}🧩 Dependencias del sistema (Pacman):${NC}"
-    local pkgs=(
-        ca-certificates curl tar desktop-file-utils nss
-        libdrm mesa libsecret
-    )
     local missing_count=0
-    for pkg in "${pkgs[@]}"; do
+    for pkg in "${REQUIRED_PKGS[@]}"; do
         if ! pacman -Q "$pkg" &>/dev/null; then
             ((missing_count++)) || true
         fi
@@ -313,8 +335,12 @@ fi
 
 if [ "$action" = "check" ]; then
     installed_version=$(cat "$install_root/.linuxcapable-version" 2>/dev/null || echo "")
-    html=$(curl -fsSL --compressed -A "Mozilla/5.0 (X11; Linux x86_64)" --retry 2 "$download_page" 2>/dev/null || true)
-    version=$(echo "$html" | grep -oP 'https://edgedl\.me\.gvt1\.com/edgedl/release2/j0qc3/antigravity/stable/\K[0-9.]+(?=-[0-9]+/linux-x64/Antigravity)' | head -n1 || true)
+    html=$(curl -fsSL --proto '=https' --proto-redir '=https' --compressed -A "Mozilla/5.0 (X11; Linux x86_64)" --retry 2 "$download_page" 2>/dev/null || true)
+    version=$(echo "$html" | grep -oP "https://edgedl\.me\.gvt1\.com/edgedl/release2/j0qc3/antigravity/stable/\K[0-9.]+(?=-[0-9]+/${platform}/Antigravity)" | head -n1 || true)
+    if [ -z "$version" ]; then
+        echo "No se pudo consultar la versión remota" >&2
+        exit 2
+    fi
     if [ -n "$installed_version" ] && [ "$installed_version" = "$version" ]; then
         echo "Al día: $installed_version"
         exit 0
@@ -438,9 +464,9 @@ if [ "$icon_preexisting" = yes ]; then
 	cp -a -- "$icon_file" "$icon_backup"
 fi
 
-curl -fsSL -A "Mozilla/5.0" -o "$download_html" "$download_page"
-version=$(grep -oP "stable/\K[0-9.]+(?=-[0-9]+/${platform}/Antigravity)" "$download_html" | head -n1)
-download_url=$(grep -oP "https://edgedl\.me\.gvt1\.com/edgedl/release2/j0qc3/antigravity/stable/[0-9.]+-[0-9]+/${platform}/Antigravity(?:%20| )?IDE\.tar\.gz" "$download_html" | head -n1)
+curl -fsSL --proto '=https' --proto-redir '=https' --compressed --retry 3 -A "Mozilla/5.0 (X11; Linux x86_64)" -o "$download_html" "$download_page"
+version=$(grep -oP "stable/\K[0-9.]+(?=-[0-9]+/${platform}/Antigravity)" "$download_html" | head -n1 || true)
+download_url=$(grep -oP "https://edgedl\.me\.gvt1\.com/edgedl/release2/j0qc3/antigravity/stable/[0-9.]+-[0-9]+/${platform}/Antigravity(?:%20| )?IDE\.tar\.gz" "$download_html" | head -n1 || true)
 
 if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] ||
    [[ ! "$download_url" =~ ^https://edgedl\.me\.gvt1\.com/edgedl/release2/j0qc3/antigravity/stable/[0-9]+\.[0-9]+\.[0-9]+-[0-9]+/${platform}/Antigravity.*\.tar\.gz$ ]]; then
@@ -460,6 +486,29 @@ fi
 printf '⬇️ Descargando Antigravity IDE %s para %s...\n' "$version" "$platform"
 curl -fsSL --proto '=https' --proto-redir '=https' --retry 3 -o "$archive" "$download_url"
 
+python3 - "$archive" <<'PY'
+import sys
+import tarfile
+from pathlib import PurePosixPath
+
+archive_path = sys.argv[1]
+top_dirs = set()
+with tarfile.open(archive_path, "r:gz") as archive:
+    for member in archive.getmembers():
+        path = PurePosixPath(member.name)
+        if path.is_absolute() or ".." in path.parts or not path.parts:
+            raise SystemExit(f"Miembro no seguro en archivo: {member.name}")
+        top_dirs.add(path.parts[0])
+        if not (member.isfile() or member.isdir() or member.issym() or member.islnk()):
+            raise SystemExit(f"Tipo de archivo no soportado: {member.name}")
+        if member.issym() or member.islnk():
+            target = PurePosixPath(member.linkname)
+            if target.is_absolute() or ".." in target.parts:
+                raise SystemExit(f"Enlace inseguro: {member.name} -> {member.linkname}")
+if len(top_dirs) != 1:
+    raise SystemExit(f"Raíz inesperada en archivo comprimido: {sorted(top_dirs)}")
+PY
+
 tar -tzf "$archive" >"$archive_list"
 top_dir=$(sed -n '1{s#/.*##;p;q}' "$archive_list")
 
@@ -471,7 +520,7 @@ cat >"$desktop_staged" <<DESKTOP
 Name=Antigravity IDE
 Comment=Google Antigravity IDE Engine
 GenericName=Integrated Development Environment
-Exec=$command_link --ozone-platform-hint=auto --enable-features=WaylandWindowDecorations %U
+Exec=$command_link --ozone-platform-hint=auto --enable-features=WaylandWindowDecorations --enable-wayland-ime %U
 Icon=antigravity-ide
 Terminal=false
 Type=Application
@@ -485,7 +534,7 @@ X-LinuxCapable-Managed=$managed_id
 [Desktop Action new-window]
 Name=Nueva ventana
 Name[en]=New Window
-Exec=$command_link --ozone-platform-hint=auto --enable-features=WaylandWindowDecorations --new-window %U
+Exec=$command_link --ozone-platform-hint=auto --enable-features=WaylandWindowDecorations --enable-wayland-ime --new-window %U
 DESKTOP
 desktop-file-validate "$desktop_staged"
 
@@ -527,17 +576,19 @@ if [ -f "$icon_file" ]; then
 fi
 install -m 0644 "$desktop_staged" "$desktop_file"
 
-# Integración con Nautilus (GNOME Files) en el directorio de scripts del usuario
+# Integración opcional con Nautilus si está presente
 if [ -n "${SUDO_USER:-}" ] && [ "$SUDO_USER" != "root" ]; then
 	user_home=$(getent passwd "$SUDO_USER" | cut -d: -f6)
 	nautilus_scripts_dir="$user_home/.local/share/nautilus/scripts"
-	mkdir -p "$nautilus_scripts_dir"
-	cat <<'NAUTILUS_SCRIPT' > "$nautilus_scripts_dir/Abrir con Antigravity IDE"
+	if command -v nautilus >/dev/null 2>&1 || [ -d "$user_home/.local/share/nautilus" ]; then
+		mkdir -p "$nautilus_scripts_dir"
+		cat <<'NAUTILUS_SCRIPT' > "$nautilus_scripts_dir/Abrir con Antigravity IDE"
 #!/usr/bin/env bash
 exec /usr/local/bin/antigravity-ide "$@"
 NAUTILUS_SCRIPT
-	chmod +x "$nautilus_scripts_dir/Abrir con Antigravity IDE"
-	chown -R "$SUDO_USER:" "$nautilus_scripts_dir" 2>/dev/null || true
+		chmod +x "$nautilus_scripts_dir/Abrir con Antigravity IDE"
+		chown -R "$SUDO_USER:" "$nautilus_scripts_dir" 2>/dev/null || true
+	fi
 fi
 
 # Compatibilidad secundaria opcional con Dolphin si el directorio existe
@@ -601,12 +652,22 @@ HELPER_EOF
 }
 
 # ------------------------------------------------------------------------------
-# Configuración de Usuario (Fuentes Nerd Font en Terminal)
+# Configuración de Usuario (Fuentes Nerd Font sincronizadas con Omarchy 4.6)
 # ------------------------------------------------------------------------------
 configure_user_settings() {
     local settings_dir="$USER_HOME/.config/Antigravity IDE/User"
     local settings_file="$settings_dir/settings.json"
-    local target_font="'JetBrainsMono Nerd Font Mono', 'MesloLGS Nerd Font Mono', 'FiraCode Nerd Font Mono', monospace"
+    local omarchy_font=""
+    if command -v omarchy-font-current >/dev/null 2>&1; then
+        omarchy_font=$(run_as_user omarchy-font-current 2>/dev/null || true)
+    fi
+
+    local target_font
+    if [ -n "$omarchy_font" ]; then
+        target_font="'$omarchy_font', 'JetBrainsMono Nerd Font Mono', monospace"
+    else
+        target_font="'JetBrainsMono Nerd Font Mono', 'MesloLGS Nerd Font Mono', 'FiraCode Nerd Font Mono', monospace"
+    fi
 
     run_as_user mkdir -p "$settings_dir"
     if [ ! -f "$settings_file" ]; then
@@ -625,14 +686,15 @@ import json, sys
 path = sys.argv[1]
 font = sys.argv[2]
 try:
-    with open(path, "r") as f:
+    with open(path, "r", encoding="utf-8") as f:
         data = json.load(f)
 except Exception:
-    data = {}
+    # No sobrescribir settings.json si contiene comentarios JSONC o formato personalizado
+    sys.exit(0)
 
-if data.get("terminal.integrated.fontFamily") != font:
+if isinstance(data, dict) and data.get("terminal.integrated.fontFamily") != font:
     data["terminal.integrated.fontFamily"] = font
-    with open(path, "w") as f:
+    with open(path, "w", encoding="utf-8") as f:
         json.dump(data, f, indent=4)
 ' "$settings_file" "$target_font" 2>/dev/null || true
     fi
@@ -690,7 +752,12 @@ install_or_update() {
     local remote_v
     remote_v=$(get_remote_version)
 
-    echo -e "ℹ️  [2/4] Comprobando versiones (Local: ${CYAN}v${installed_v:-ninguna}${NC} | Remota: ${CYAN}v$remote_v${NC})..."
+    echo -e "ℹ️  [2/4] Comprobando versiones (Local: ${CYAN}v${installed_v:-ninguna}${NC} | Remota: ${CYAN}${remote_v:+v$remote_v}${remote_v:-no disponible}${NC})..."
+
+    if [ -z "$remote_v" ]; then
+        echo -e "${RED}❌ No se pudo obtener la versión remota desde $DOWNLOAD_PAGE (verifica tu conexión).${NC}" >&2
+        exit 1
+    fi
 
     if [ "$force_flag" != "yes" ] && [ -n "$installed_v" ] && [ "$installed_v" = "$remote_v" ] && [ -x "$INSTALL_ROOT/$INSTALL_DIR/antigravity-ide" ] && [ -L "$COMMAND_LINK" ]; then
         echo -e "${GREEN}✨ Antigravity IDE v$installed_v ya se encuentra en su versión más reciente y configurado.${NC}"
@@ -705,16 +772,21 @@ install_or_update() {
         else
             sudo "$HELPER_PATH"
         fi
+        if command -v omarchy-notification-send >/dev/null 2>&1; then
+            run_as_user omarchy-notification-send "Antigravity IDE actualizado a v$remote_v" >/dev/null 2>&1 || true
+        fi
     fi
 
-    # 4. Asegurar integración con Nautilus (GNOME Files) y settings de usuario
+    # 4. Integraciones opcionales y ajustes de Omarchy 4.6
     echo -e "ℹ️  [4/4] Verificando integraciones de escritorio Hyprland y ajustes..."
-    run_as_user mkdir -p "$NAUTILUS_SCRIPTS_DIR"
-    cat <<'NAUTILUS_SCRIPT' | run_as_user tee "$NAUTILUS_SCRIPT_FILE" >/dev/null
+    if command -v nautilus >/dev/null 2>&1 || [ -d "$USER_HOME/.local/share/nautilus" ]; then
+        run_as_user mkdir -p "$NAUTILUS_SCRIPTS_DIR"
+        cat <<'NAUTILUS_SCRIPT' | run_as_user tee "$NAUTILUS_SCRIPT_FILE" >/dev/null
 #!/usr/bin/env bash
 exec /usr/local/bin/antigravity-ide "$@"
 NAUTILUS_SCRIPT
-    run_as_user chmod +x "$NAUTILUS_SCRIPT_FILE"
+        run_as_user chmod +x "$NAUTILUS_SCRIPT_FILE"
+    fi
 
     # Compatibilidad secundaria opcional con Dolphin si el directorio existe
     if [ -f "$KIO_SYS_FILE" ] && [ -d "$USER_HOME/.local/share/kio" ]; then
@@ -724,20 +796,12 @@ NAUTILUS_SCRIPT
 
     configure_user_settings
 
-    # Refrescar bases de datos de escritorio y caché de Hyprland
-    command -v update-desktop-database >/dev/null 2>&1 && update-desktop-database /usr/share/applications >/dev/null 2>&1 || true
-    command -v gtk-update-icon-cache >/dev/null 2>&1 && gtk-update-icon-cache -f -t -q /usr/share/icons/hicolor 2>/dev/null || true
-    if command -v kbuildsycoca6 &>/dev/null; then
-        run_as_user kbuildsycoca6 --noincremental 2>/dev/null || true
-    fi
-
     echo -e "${BOLD}=================================================================${NC}"
     local launcher
     launcher=$(readlink -f "$COMMAND_LINK" || true)
     if [ -x "$launcher" ]; then
         echo -e "${GREEN}✅ Antigravity IDE Engine verificado y disponible en:${NC} $launcher"
         echo -e "💡 Ejecutable: ${BOLD}antigravity-ide${NC}"
-        echo -e "💡 Nautilus: Click derecho en carpetas -> 'Abrir con Antigravity IDE'"
     else
         echo -e "${YELLOW}ℹ️  Instalación lista. Para iniciar la descarga use './IDE/antigravity-ide.sh' con privilegios o '--force'.${NC}"
     fi
@@ -807,7 +871,10 @@ case "$ACTION" in
     check)
         installed_v=$(get_installed_version)
         remote_v=$(get_remote_version)
-        if [ -n "$installed_v" ] && [ "$installed_v" = "$remote_v" ]; then
+        if [ -z "$remote_v" ]; then
+            echo "No se pudo consultar la versión remota" >&2
+            exit 2
+        elif [ -n "$installed_v" ] && [ "$installed_v" = "$remote_v" ]; then
             echo "Antigravity IDE está al día (v$installed_v)"
             exit 0
         else
