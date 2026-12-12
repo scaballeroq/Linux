@@ -1,5 +1,5 @@
 # =============================================================================
-# VARIABLES DE ENTORNO (environment.sh) - Adaptado para CachyOS (GNOME)
+# VARIABLES DE ENTORNO (environment.sh) - Adaptado para CachyOS (KDE Plasma 6)
 # =============================================================================
 # Este archivo define variables de entorno globales para la sesión de usuario.
 
@@ -29,14 +29,14 @@ export LESS_TERMCAP_us=$'\E[1;32m'
 export LESS_TERMCAP_ue=$'\E[0m'
 
 # -----------------------------------------------------------------------------
-# 2. INTEGRACIÓN WAYLAND, GNOME, QT Y APLICACIONES ELECTRON
+# 2. INTEGRACIÓN WAYLAND, KDE PLASMA 6, QT Y APLICACIONES ELECTRON
 # -----------------------------------------------------------------------------
 # Backend gráfico Wayland prioritario
 export GDK_BACKEND="wayland,x11,*"
 
-# Compatibilidad Qt/Wayland con integración de tema GNOME
+# Compatibilidad Qt/Wayland con integración nativa KDE Plasma 6
 export QT_QPA_PLATFORM="wayland;xcb"
-export QT_QPA_PLATFORMTHEME="gnome"
+export QT_QPA_PLATFORMTHEME="kde"
 export QT_AUTO_SCREEN_SCALE_FACTOR=1
 
 # Firefox en modo Wayland nativo
@@ -100,5 +100,5 @@ export UPDATE_ANTIGRAVITY_IDE_PATH="/usr/local/bin/update-antigravity-ide"
 # =============================================================================
 # MENSAJE DE CARGA
 # =============================================================================
-echo "✅ Variables de entorno aplicadas (PATH, EDITOR, LESS, GNOME/Wayland, KVM...)"
+echo "✅ Variables de entorno aplicadas (PATH, EDITOR, LESS, KDE/Wayland, KVM...)"
 

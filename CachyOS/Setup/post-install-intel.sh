@@ -1,20 +1,20 @@
 #!/bin/bash
 # post-install-intel.sh - Script de post-instalación para CachyOS con Intel Core e Intel Graphics
-# Optimizado para GNOME Workstation (Intel Core, Intel UHD/Iris/Arc Graphics)
+# Optimizado para KDE Plasma 6 Workstation (Intel Core, Intel UHD/Iris/Arc Graphics)
 # Incluye:
 #   - Pacman y Makepkg paralelos con compresión zstd multi-hilo
 #   - Stack gráfico Mesa + VA-API Intel (intel-media-driver)
 #   - Compresión ZRAM con ZSTD al 50% de RAM
 #   - Audio PipeWire de alta fidelidad y WirePlumber
-#   - Ecosistema nativo GNOME (Nautilus, Sushi, Loupe, Tweaks, Portales GNOME/GTK, Wayland)
+#   - Ecosistema nativo KDE Plasma 6 (Dolphin, Kate, Spectacle, Portales KDE/GTK, Wayland)
 #   - Tema oscuro GTK forzado globalmente (prefer-dark, adw-gtk3-dark)
-#   - Cero extensiones de GNOME añadidas
+#   - Tema oscuro Breeze Dark + sincronización GTK3/GTK4
 
 set -euo pipefail
 
 echo "================================================================="
 echo "INICIANDO POST-INSTALACIÓN: CACHYOS (ARCH LINUX) - INTEL CORE"
-echo "ENTORNO: GNOME WORKSTATION (MODO OSCURO)"
+echo "ENTORNO: KDE PLASMA 6 WORKSTATION (MODO OSCURO)"
 echo "================================================================="
 
 if [ "$EUID" -ne 0 ]; then
@@ -171,8 +171,8 @@ $SUDO pacman -S --needed --noconfirm \
 
 run_as_user systemctl --user enable --now pipewire pipewire-pulse wireplumber 2>/dev/null || true
 
-# 8. Software Esencial e Integración GNOME (Sin extensiones)
-echo "🎨 [9/10] Instalando utilidades esenciales del sistema e integración GNOME..."
+# 8. Software Esencial e Integración KDE Plasma 6
+echo "🎨 [9/10] Instalando utilidades esenciales del sistema e integración KDE Plasma 6..."
 $SUDO pacman -S --needed --noconfirm \
     base-devel \
     cmake \
@@ -185,7 +185,7 @@ $SUDO pacman -S --needed --noconfirm \
     exfatprogs \
     vlc \
     gimp \
-    gparted \
+    partitionmanager \
     7zip \
     unrar \
     zip \
@@ -195,51 +195,53 @@ $SUDO pacman -S --needed --noconfirm \
     fastfetch \
     ca-certificates \
     gnupg \
-    gnome-tweaks \
-    xdg-desktop-portal-gnome \
+    xdg-desktop-portal-kde \
     xdg-desktop-portal-gtk \
-    adw-gtk-theme \
-    adwaita-icon-theme \
-    nautilus \
-    sushi \
-    loupe \
-    file-roller \
-    ffmpegthumbnailer \
-    gnome-disk-utility \
-    baobab \
-    seahorse \
+    dolphin \
+    dolphin-plugins \
+    kate \
+    spectacle \
+    gwenview \
+    okular \
+    ark \
+    kcalc \
+    plasma-systemmonitor \
+    kinfocenter \
+    kio-extras \
+    ffmpegthumbs \
+    kwalletmanager \
+    breeze-gtk \
+    kde-gtk-config \
+    papirus-icon-theme \
     brightnessctl \
     wl-clipboard \
-    grim \
-    slurp \
-    satty \
     qt5-wayland \
     qt6-wayland \
     kvantum 2>/dev/null || true
 
-# 9. Forzar Tema Oscuro Global
-echo "🌙 [10/10] Aplicando configuración de tema oscuro global (prefer-dark / adw-gtk3-dark)..."
+# 9. Tema Oscuro Global (KDE Breeze Dark + Sincronización GTK3/GTK4)
+echo "🌙 [10/10] Aplicando configuración de tema oscuro global (Breeze Dark + GTK3/GTK4)..."
 
-run_as_user dconf write /org/gnome/desktop/interface/color-scheme '"prefer-dark"' 2>/dev/null || \
-    run_as_user gsettings set org.gnome.desktop.interface color-scheme 'prefer-dark' 2>/dev/null || true
+run_as_user plasma-apply-lookandfeel -a org.kde.breezedark.desktop 2>/dev/null || \
+    run_as_user plasma-apply-lookandfeel -a org.kde.breeze.dark.desktop 2>/dev/null || \
+    run_as_user plasma-apply-colorscheme BreezeDark 2>/dev/null || true
 
-run_as_user dconf write /org/gnome/desktop/interface/gtk-theme '"adw-gtk3-dark"' 2>/dev/null || \
-    run_as_user gsettings set org.gnome.desktop.interface gtk-theme 'adw-gtk3-dark' 2>/dev/null || \
-    run_as_user gsettings set org.gnome.desktop.interface gtk-theme 'Adwaita-dark' 2>/dev/null || true
-
-# Asegurar que no exista GTK_THEME en environment.d (rompe el modo oscuro en apps GTK4 como Shelly)
+# Asegurar que no exista GTK_THEME en environment.d
 run_as_user rm -f "$USER_HOME/.config/environment.d/10-gtk-dark.conf"
 
 run_as_user mkdir -p "$USER_HOME/.config/gtk-3.0"
 cat << 'EOF' | run_as_user tee "$USER_HOME/.config/gtk-3.0/settings.ini" > /dev/null
 [Settings]
-gtk-theme-name=adw-gtk3-dark
+gtk-theme-name=Breeze-Dark
+gtk-icon-theme-name=breeze-dark
 gtk-application-prefer-dark-theme=1
 EOF
 
 run_as_user mkdir -p "$USER_HOME/.config/gtk-4.0"
 cat << 'EOF' | run_as_user tee "$USER_HOME/.config/gtk-4.0/settings.ini" > /dev/null
 [Settings]
+gtk-theme-name=Breeze-Dark
+gtk-icon-theme-name=breeze-dark
 gtk-application-prefer-dark-theme=1
 EOF
 
@@ -259,9 +261,8 @@ else
 fi
 
 echo "================================================================="
-echo "✅ CachyOS (Intel Core + GNOME) configurado con éxito."
-echo "   - Pila de GNOME completa (Tweaks, Nautilus, Sushi, Portales Wayland)."
-echo "   - Tema oscuro GTK forzado globalmente."
-echo "   - Cero extensiones de GNOME instaladas."
+echo "✅ CachyOS (Intel Core + KDE Plasma 6) configurado con éxito."
+echo "   - Pila de KDE Plasma 6 completa (Dolphin, Kate, Spectacle, Portales Wayland)."
+echo "   - Tema oscuro Breeze Dark + GTK3/GTK4 sincronizado."
 echo "💡 Se recomienda reiniciar el equipo para aplicar cambios de kernel."
 echo "================================================================="

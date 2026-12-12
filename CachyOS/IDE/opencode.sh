@@ -1,7 +1,7 @@
 #!/bin/bash
 # ==============================================================================
 # opencode.sh - Instalación de OpenCode AI CLI para CachyOS
-# Optimizado para Bash, Zsh y GNOME
+# Optimizado para Bash, Zsh y KDE Plasma 6
 # ==============================================================================
 
 set -euo pipefail

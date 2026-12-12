@@ -1,7 +1,7 @@
 #!/bin/bash
 # ==============================================================================
-# ENDURECIMIENTO DE SEGURIDAD (seguridad.sh) - CachyOS + GNOME
-# Optimizado para desarrollo, GNOME, Firewalld exclusivo, KVM y Podman Rootless
+# ENDURECIMIENTO DE SEGURIDAD (seguridad.sh) - CachyOS + KDE Plasma 6
+# Optimizado para desarrollo, KDE Plasma 6, Firewalld exclusivo, KVM y Podman Rootless
 # ==============================================================================
 
 set -euo pipefail
@@ -30,7 +30,7 @@ sudo firewall-cmd --set-default-zone=home
 
 # Configurar servicios esenciales en la zona 'home'
 sudo firewall-cmd --permanent --zone=home --remove-service=samba-client 2>/dev/null || true
-sudo firewall-cmd --permanent --zone=home --remove-service=kdeconnect 2>/dev/null || true
+sudo firewall-cmd --permanent --zone=home --add-service=kdeconnect 2>/dev/null || true
 sudo firewall-cmd --permanent --zone=home --add-service=ssh 2>/dev/null || true
 sudo firewall-cmd --permanent --zone=home --add-service=mdns 2>/dev/null || true
 
@@ -96,5 +96,5 @@ echo "  Puertos sin privilegios Podman:$(sysctl -n net.ipv4.ip_unprivileged_port
 echo "  Reenvío IP (Podman/KVM):       $(sysctl -n net.ipv4.ip_forward 2>/dev/null || echo 'no disponible')"
 echo "  User namespaces (Podman):      $(sysctl -n user.max_user_namespaces 2>/dev/null || echo 'no disponible')"
 echo "================================================================="
-echo "✅ Configuración de seguridad para CachyOS (GNOME + Podman + KVM) completada."
+echo "✅ Configuración de seguridad para CachyOS (KDE Plasma 6 + Podman + KVM) completada."
 echo "================================================================="

@@ -1,6 +1,6 @@
-# 🔧 CachyOS Environment Configuration (GNOME Workstation)
+# 🔧 CachyOS Environment Configuration (KDE Plasma 6 Workstation)
 
-Este repositorio contiene una colección organizada y modular de scripts de configuración para sistemas **CachyOS** (basado en Arch Linux y optimizado para alto rendimiento x86-64-v3/v4) con el entorno de escritorio **GNOME** (optimizado para portátiles y PCs de desarrollo en modo oscuro).
+Este repositorio contiene una colección organizada y modular de scripts de configuración para sistemas **CachyOS** (basado en Arch Linux y optimizado para alto rendimiento x86-64-v3/v4) con el entorno de escritorio **KDE Plasma 6** (optimizado para HP ProBook 455 G10 con AMD Ryzen 7 7730U, Radeon Vega 8, triple pantalla 1080p y modo oscuro).
 
 ---
 
@@ -10,10 +10,10 @@ La configuración se ha estructurado de forma modular para facilitar el mantenim
 
 ### 🐚 [Bash.Setup](./Bash.Setup/)
 El núcleo de la configuración de la terminal, optimizado para **Bash** (shell predeterminada del proyecto) y **Zsh** (compatible si existe `~/.zshrc`).
-- **`aliases.sh`**: Atajos comunes para comandos frecuentemente utilizados, recarga dinámica, Nautilus y gestores de paquetes (`pacman` / `paru`).
-- **`environment.sh`**: Variables globales (`EDITOR`, `PATH`, Wayland/GNOME, `DOCKER_HOST`, `LIBVIRT_DEFAULT_URI`) y activación automática de Mise en Bash y Zsh.
+- **`aliases.sh`**: Atajos comunes para comandos frecuentemente utilizados, recarga dinámica, Dolphin y gestores de paquetes (`pacman` / `paru`).
+- **`environment.sh`**: Variables globales (`EDITOR`, `PATH`, Wayland/KDE, `DOCKER_HOST`, `LIBVIRT_DEFAULT_URI`) y activación automática de Mise en Bash y Zsh.
 - **`functions.sh`**: Colección de funciones avanzadas (`mkcd`, `up`, `hg`) y utilidades multimedia.
-- **`gnome_settings.sh`**: Configuraciones de entorno y atajos para GNOME Wayland (tema oscuro, night light, captura Wayland con grim/satty, Nautilus).
+- **`kde_settings.sh`**: Configuraciones de entorno y atajos para KDE Plasma 6 Wayland (Breeze Dark, Night Color, capturas con Spectacle, Dolphin, KWin).
 - **`history.sh`**: Control de historial optimizado (10k/20k entradas, deduplicación, `~/.bash_history` y `~/.zsh_history`).
 - **`options.sh`**: Opciones avanzadas de shell (`autocd`, corrección de typos, completado insensible a mayúsculas con `shopt`/`zstyle`).
 - **`podman-functions.sh`**: Funciones y atajos para contenedores Podman y Quadlets compatibles con ambas shells.
@@ -36,23 +36,22 @@ Ecosistema de contenedores rootless con Quadlets (systemd native):
 ### ⚙️ [Setup](./Setup/)
 Scripts de configuración del sistema operativo, personalización y endurecimiento:
 - **`post-install.sh`**: Despachador inteligente con auto-detección de CPU (AMD Ryzen vs Intel Core).
-- **`post-install-amd.sh`**: Post-instalación optimizada para AMD Ryzen (ZRAM, RADV, Mesa, PipeWire, GNOME, Early KMS amdgpu).
-- **`post-install-intel.sh`**: Post-instalación optimizada para Intel Core (VA-API Intel, PipeWire, GNOME).
-- **`gnome-settings.sh`**: Configuración y personalización de GNOME (Modo oscuro `prefer-dark` y `adw-gtk3-dark`, VRR Mutter, atajo Kitty Ctrl+Alt+T, Nautilus).
-- **`gnome-extensions.sh`**: Instalador y gestor de extensiones oficiales de GNOME Shell desde repositorios (Dash to Dock, AppIndicator, Caffeine, Weather O'Clock, Bing Wallpaper, Blur my Shell, Logo Menu).
-- **`laptop-setup.sh`**: Optimización para portátiles de desarrollo en GNOME (Touchpad, Bluetooth, no suspender con corriente, persistencia de brillo).
-- **`cachyos-tuning.sh`**: Ajustes de Kernel (`sysctl`), límites de sistema, Ananicy-CPP, UKSMD, exclusiones de Tracker y Distrobox.
+- **`post-install-amd.sh`**: Post-instalación optimizada para AMD Ryzen 7 7730U (ZRAM, RADV, Mesa, PipeWire, KDE Plasma 6, Early KMS amdgpu).
+- **`post-install-intel.sh`**: Post-instalación optimizada para Intel Core (VA-API Intel, PipeWire, KDE Plasma 6).
+- **`kde-settings.sh`**: Configuración y personalización de KDE Plasma 6 (Breeze Dark/Light, Kvantum, KWin, Dolphin, atajo Kitty Ctrl+Alt+T, servicemenus KIO).
+- **`laptop-setup.sh`**: Optimización para portátiles de desarrollo en KDE Plasma 6 (Touchpad Wayland, Bluetooth, PowerDevil AC, Luz Nocturna, brillo).
+- **`cachyos-tuning.sh`**: Ajustes de Kernel (`sysctl`), límites de sistema, Ananicy-CPP, UKSMD, KWin, exclusiones de Baloo y Distrobox.
 - **`cockpit.sh`**: Instalación y configuración de Cockpit (administración web en zona `home`).
 - **`fastfetch.sh`**: Información estética del sistema al inicio (Fastfetch).
 - **`fonts.sh`**: Instalación automatizada de fuentes de desarrollo (Nerd Fonts).
-- **`kitty.sh`**: Terminal Kitty acelerada por GPU con opacidad/blur, tema Catppuccin Mocha y atajos GNOME.
+- **`kitty.sh`**: Terminal Kitty acelerada por GPU con opacidad/blur, tema Catppuccin Mocha y atajos KDE/Dolphin.
 - **`seguridad.sh`**: Endurecimiento con Firewalld exclusivo (zona `home` por defecto), DNS-over-TLS y sysctl para Podman/KVM.
 - **`shell.sh`**: Herramientas modernas de terminal (`eza`, `bat`, `fd`, `zoxide`, `ripgrep`, `btop`, `jq`).
 - **`starship.sh`**: Prompt Starship opcional con comandos de activación/desactivación.
 - **`yt-dlp-setup.sh`**: Dependencias para manejo multimedia (yt-dlp, ffmpeg, deno).
 
 ### 💻 [IDE](./IDE/)
-- **`antigravity.sh`**: Google Antigravity Desktop setup (con script contextual para Nautilus).
+- **`antigravity.sh`**: Google Antigravity Desktop setup (con servicemenu KIO contextual para Dolphin).
 - **`antigravity-cli.sh`**: Google Antigravity CLI setup.
 - **`antigravity-ide.sh`**: Google Antigravity IDE Engine setup.
 - **`git.sh`**: Git, Delta, Lazygit y GitHub CLI setup.

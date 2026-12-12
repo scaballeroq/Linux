@@ -1,21 +1,20 @@
 #!/bin/bash
 # post-install-amd.sh - Script de post-instalación para CachyOS con AMD Ryzen y AMD Graphics
-# Optimizado para GNOME Workstation (HP EliteBook 855 G7, Ryzen 7 PRO 4750U, Vega 7 Graphics)
+# Optimizado para KDE Plasma 6 Workstation (HP ProBook 455 G10, Ryzen 7 7730U, Vega 8 Graphics)
 # Incluye:
-#   - Pacman y Makepkg paralelos (16 hilos Zen 2 Renoir, 32 GB RAM)
+#   - Pacman y Makepkg paralelos (16 hilos Zen 3 Barcelo-R, 32 GB RAM)
 #   - Early KMS amdgpu en mkinitcpio para inicio multi-monitor limpio (3 pantallas 1080p)
 #   - Stack gráfico Mesa + Vulkan (RADV) + VA-API aceleración HW (64-bit y multilib 32-bit)
-#   - Compresión ZRAM con ZSTD al 50% de RAM
+#   - Compresión ZRAM con ZSTD (50% de RAM: 16 GB en 32 GB)
 #   - Audio PipeWire de alta fidelidad y WirePlumber
-#   - Ecosistema nativo GNOME (Nautilus, Sushi, Loupe, Tweaks, Portales GNOME/GTK, Wayland)
-#   - Tema oscuro GTK forzado globalmente (prefer-dark, adw-gtk3-dark)
-#   - Cero extensiones de GNOME añadidas
+#   - Ecosistema nativo KDE Plasma 6 (Dolphin, Kate, Spectacle, Portales KDE/GTK, Wayland)
+#   - Tema oscuro Breeze Dark + sincronización GTK3/GTK4
 
 set -euo pipefail
 
 echo "================================================================="
 echo "INICIANDO POST-INSTALACIÓN: CACHYOS (ARCH LINUX) - AMD RYZEN"
-echo "ENTORNO: GNOME WORKSTATION (MODO OSCURO)"
+echo "ENTORNO: KDE PLASMA 6 WORKSTATION (MODO OSCURO)"
 echo "================================================================="
 
 if [ "$EUID" -ne 0 ]; then
@@ -121,7 +120,7 @@ echo "💾 [4/10] Configurando ZRAM con algoritmo ZSTD al 50% de RAM..."
 $SUDO pacman -S --needed --noconfirm zram-generator 2>/dev/null || true
 $SUDO tee /etc/systemd/zram-generator.conf > /dev/null << 'EOF'
 [zram0]
-zram-size = min(ram / 2, 8192)
+zram-size = min(ram / 2, 16384)
 compression-algorithm = zstd
 swap-priority = 100
 EOF
@@ -210,9 +209,9 @@ $SUDO pacman -S --needed --noconfirm \
 run_as_user systemctl --user enable --now pipewire pipewire-pulse wireplumber 2>/dev/null || true
 
 # -----------------------------------------------------------------------------
-# 8. Software Esencial e Integración GNOME (Sin extensiones)
+# 8. Software Esencial e Integración KDE Plasma 6
 # -----------------------------------------------------------------------------
-echo "🎨 [9/10] Instalando utilidades esenciales del sistema e integración GNOME..."
+echo "🎨 [9/10] Instalando utilidades esenciales del sistema e integración KDE Plasma 6..."
 $SUDO pacman -S --needed --noconfirm \
     base-devel \
     cmake \
@@ -225,7 +224,7 @@ $SUDO pacman -S --needed --noconfirm \
     exfatprogs \
     vlc \
     gimp \
-    gparted \
+    partitionmanager \
     7zip \
     unrar \
     zip \
@@ -235,49 +234,48 @@ $SUDO pacman -S --needed --noconfirm \
     fastfetch \
     ca-certificates \
     gnupg \
-    gnome-tweaks \
-    xdg-desktop-portal-gnome \
+    xdg-desktop-portal-kde \
     xdg-desktop-portal-gtk \
-    adw-gtk-theme \
-    adwaita-icon-theme \
-    nautilus \
-    sushi \
-    loupe \
-    file-roller \
-    ffmpegthumbnailer \
-    gnome-disk-utility \
-    baobab \
-    seahorse \
+    dolphin \
+    dolphin-plugins \
+    kate \
+    spectacle \
+    gwenview \
+    okular \
+    ark \
+    kcalc \
+    plasma-systemmonitor \
+    kinfocenter \
+    kio-extras \
+    ffmpegthumbs \
+    kwalletmanager \
+    breeze-gtk \
+    kde-gtk-config \
+    papirus-icon-theme \
     brightnessctl \
     wl-clipboard \
-    grim \
-    slurp \
-    satty \
     qt5-wayland \
     qt6-wayland \
     kvantum 2>/dev/null || true
 
 # -----------------------------------------------------------------------------
-# 9. Forzar Tema Oscuro Global (GTK3, GTK4, Libadwaita y Qt)
+# 9. Tema Oscuro Global (KDE Breeze Dark + Sincronización GTK3/GTK4)
 # -----------------------------------------------------------------------------
-echo "🌙 [10/10] Aplicando configuración de tema oscuro global (prefer-dark / adw-gtk3-dark)..."
+echo "🌙 [10/10] Aplicando configuración de tema oscuro global (Breeze Dark + GTK3/GTK4)..."
 
-# Configurar gsettings / dconf del usuario
-run_as_user dconf write /org/gnome/desktop/interface/color-scheme '"prefer-dark"' 2>/dev/null || \
-    run_as_user gsettings set org.gnome.desktop.interface color-scheme 'prefer-dark' 2>/dev/null || true
+run_as_user plasma-apply-lookandfeel -a org.kde.breezedark.desktop 2>/dev/null || \
+    run_as_user plasma-apply-lookandfeel -a org.kde.breeze.dark.desktop 2>/dev/null || \
+    run_as_user plasma-apply-colorscheme BreezeDark 2>/dev/null || true
 
-run_as_user dconf write /org/gnome/desktop/interface/gtk-theme '"adw-gtk3-dark"' 2>/dev/null || \
-    run_as_user gsettings set org.gnome.desktop.interface gtk-theme 'adw-gtk3-dark' 2>/dev/null || \
-    run_as_user gsettings set org.gnome.desktop.interface gtk-theme 'Adwaita-dark' 2>/dev/null || true
-
-# Asegurar que no exista GTK_THEME en environment.d (rompe el modo oscuro en apps GTK4 como Shelly)
+# Asegurar que no exista GTK_THEME en environment.d
 run_as_user rm -f "$USER_HOME/.config/environment.d/10-gtk-dark.conf"
 
-# Configuración settings.ini para GTK 3.0 (compatibilidad con adw-gtk3-dark)
+# Configuración settings.ini para GTK 3.0 (sincronizado con Breeze-Dark)
 run_as_user mkdir -p "$USER_HOME/.config/gtk-3.0"
 cat << 'EOF' | run_as_user tee "$USER_HOME/.config/gtk-3.0/settings.ini" > /dev/null
 [Settings]
-gtk-theme-name=adw-gtk3-dark
+gtk-theme-name=Breeze-Dark
+gtk-icon-theme-name=breeze-dark
 gtk-application-prefer-dark-theme=1
 EOF
 
@@ -285,6 +283,8 @@ EOF
 run_as_user mkdir -p "$USER_HOME/.config/gtk-4.0"
 cat << 'EOF' | run_as_user tee "$USER_HOME/.config/gtk-4.0/settings.ini" > /dev/null
 [Settings]
+gtk-theme-name=Breeze-Dark
+gtk-icon-theme-name=breeze-dark
 gtk-application-prefer-dark-theme=1
 EOF
 
@@ -306,12 +306,11 @@ else
 fi
 
 echo "================================================================="
-echo "✅ CachyOS (AMD Ryzen + GNOME) configurado con éxito."
+echo "✅ CachyOS (AMD Ryzen + KDE Plasma 6) configurado con éxito."
 echo "   - Makepkg multi-hilo (16 hilos) activo."
-echo "   - Early KMS amdgpu configurado para multi-monitor (3 pantallas)."
+echo "   - Early KMS amdgpu configurado para multi-monitor (3 pantallas 1080p)."
 echo "   - Mesa RADV y VA-API acelerados (64 y 32 bits)."
-echo "   - Pila de GNOME completa (Tweaks, Nautilus, Sushi, Portales Wayland)."
-echo "   - Tema oscuro GTK forzado globalmente."
-echo "   - Cero extensiones de GNOME instaladas (fase 1 completada)."
+echo "   - Pila de KDE Plasma 6 completa (Dolphin, Kate, Spectacle, Portales Wayland)."
+echo "   - Tema oscuro Breeze Dark + GTK3/GTK4 sincronizado."
 echo "💡 Se recomienda reiniciar el equipo para aplicar el kernel y KMS."
 echo "================================================================="

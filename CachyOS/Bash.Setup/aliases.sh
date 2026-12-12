@@ -1,8 +1,8 @@
 # =============================================================================
-# ARCHIVO DE ALIASES (aliases.sh) - Adaptado para CachyOS (GNOME)
+# ARCHIVO DE ALIASES (aliases.sh) - Adaptado para CachyOS (KDE Plasma 6)
 # =============================================================================
 # Este archivo contiene atajos (aliases) para comandos utilizados frecuentemente.
-# Optimizado para CachyOS (Arch Linux, x86-64-v3/v4) con GNOME, Wayland y herramientas Rust.
+# Optimizado para CachyOS (Arch Linux, x86-64-v3/v4) con KDE Plasma 6, Wayland y herramientas Rust.
 
 # 1. NAVEGACIÓN RÁPIDA
 alias ..='cd ..'
@@ -13,12 +13,12 @@ alias repo='cd ~/Proyectos'
 alias repos='cd ~/Proyectos'
 alias cachyos='cd ~/Proyectos/Linux/CachyOS'
 
-# 2. INTEGRACIÓN CON GNOME Y ESCRITORIO
+# 2. INTEGRACIÓN CON KDE PLASMA 6 Y ESCRITORIO
 alias open='xdg-open'
 alias o='xdg-open'
-alias nautilus='nautilus . &>/dev/null &'
-alias files='nautilus . &>/dev/null &'
-alias trash='gio trash'
+alias dolphin='dolphin . &>/dev/null &'
+alias files='dolphin . &>/dev/null &'
+alias trash='kioclient move'
 
 # Portapapeles (Wayland nativo con wl-clipboard)
 if command -v wl-copy &> /dev/null; then

@@ -402,16 +402,27 @@ mkdir -p "$(dirname "$icon_file")"
 install -m 0644 "$icon_source" "$icon_file"
 install -m 0644 "$desktop_staged" "$desktop_file"
 
-# Menú contextual para Nautilus en GNOME
+# Menú contextual KIO para Dolphin en KDE Plasma 6
 if [ -n "${SUDO_USER:-}" ] && [ "$SUDO_USER" != "root" ]; then
 	USER_HOME=$(getent passwd "$SUDO_USER" | cut -d: -f6)
-	mkdir -p "$USER_HOME/.local/share/nautilus/scripts"
-	cat <<'NAUTILUS_SCRIPT' > "$USER_HOME/.local/share/nautilus/scripts/Abrir con Antigravity IDE"
-#!/bin/sh
-antigravity-ide "$@" &
-NAUTILUS_SCRIPT
-	chmod +x "$USER_HOME/.local/share/nautilus/scripts/Abrir con Antigravity IDE"
-	chown "$SUDO_USER:" "$USER_HOME/.local/share/nautilus/scripts/Abrir con Antigravity IDE" 2>/dev/null || true
+	mkdir -p "$USER_HOME/.local/share/kio/servicemenus"
+	cat <<'KIO_SERVICEMENU' > "$USER_HOME/.local/share/kio/servicemenus/open-in-antigravity-ide.desktop"
+[Desktop Entry]
+Type=Service
+ServiceTypes=KonqPopupMenu/Plugin
+MimeType=inode/directory;
+Actions=openInAntigravityIde;
+X-KDE-Priority=TopLevel
+
+[Desktop Action openInAntigravityIde]
+Name=Abrir con Antigravity IDE
+Name[es]=Abrir con Antigravity IDE
+Name[en]=Open in Antigravity IDE
+Icon=antigravity-ide
+Exec=antigravity-ide "%f"
+KIO_SERVICEMENU
+	chmod +x "$USER_HOME/.local/share/kio/servicemenus/open-in-antigravity-ide.desktop"
+	chown "$SUDO_USER:" "$USER_HOME/.local/share/kio/servicemenus/open-in-antigravity-ide.desktop" 2>/dev/null || true
 fi
 
 if command -v update-desktop-database >/dev/null 2>&1; then

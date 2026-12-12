@@ -1,13 +1,13 @@
 #!/bin/bash
 # ==============================================================================
-# laptop-setup.sh - Optimización para portátiles de desarrollo en CachyOS + GNOME
-# Hardware: AMD Ryzen (HP EliteBook 855 G7) + Triple Pantalla / Escritorio fijo
+# laptop-setup.sh - Optimización para portátiles de desarrollo en CachyOS + KDE Plasma 6
+# Hardware: HP ProBook 455 G10 (AMD Ryzen 7 7730U / Radeon Vega 8) + Triple Pantalla 1080p
 # ==============================================================================
 
 set -euo pipefail
 
 echo "================================================================="
-echo "🚀 INICIANDO OPTIMIZACIÓN PARA PORTÁTIL - CACHYOS (GNOME)"
+echo "🚀 INICIANDO OPTIMIZACIÓN PARA PORTÁTIL - CACHYOS (KDE PLASMA 6)"
 echo "================================================================="
 
 if [ "$EUID" -ne 0 ]; then
@@ -29,9 +29,16 @@ else
     USER_HOME="${HOME:-/home/$REAL_USER}"
 fi
 
+REAL_UID=$(id -u "$REAL_USER" 2>/dev/null || echo "1000")
+
 run_as_user() {
     if [ -n "${SUDO_USER:-}" ] && [ "$SUDO_USER" != "root" ]; then
-        sudo -u "$REAL_USER" env HOME="$USER_HOME" "$@"
+        sudo -u "$REAL_USER" env \
+            HOME="$USER_HOME" \
+            USER="$REAL_USER" \
+            XDG_RUNTIME_DIR="/run/user/$REAL_UID" \
+            DBUS_SESSION_BUS_ADDRESS="${DBUS_SESSION_BUS_ADDRESS:-unix:path=/run/user/$REAL_UID/bus}" \
+            "$@"
     else
         "$@"
     fi
@@ -74,28 +81,27 @@ HandleLidSwitchDocked=ignore
 HandleLidSwitchExternalPower=ignore
 EOF
 
-# 4. Configuraciones de GNOME (Touchpad, Pantalla y Energía)
-echo "ℹ️ [4/4] Aplicando configuraciones de Touchpad, gestos Wayland y energía en GNOME..."
+# 4. Configuraciones de KDE Plasma 6 (Touchpad, Energía PowerDevil y Luz Nocturna)
+echo "ℹ️ [4/4] Aplicando configuraciones de Touchpad Wayland, energía y Luz Nocturna en KDE Plasma 6..."
 
-# Touchpad: Tap-to-click, desplazamiento natural, dos dedos y no suspender al teclear
-run_as_user gsettings set org.gnome.desktop.peripherals.touchpad tap-to-click true 2>/dev/null || true
-run_as_user gsettings set org.gnome.desktop.peripherals.touchpad natural-scroll true 2>/dev/null || true
-run_as_user gsettings set org.gnome.desktop.peripherals.touchpad two-finger-scrolling-enabled true 2>/dev/null || true
-run_as_user gsettings set org.gnome.desktop.peripherals.touchpad disable-while-typing true 2>/dev/null || true
-run_as_user gsettings set org.gnome.desktop.peripherals.touchpad tap-and-drag true 2>/dev/null || true
+# Touchpad en Wayland (libinput / kcminputrc): Tap-to-click, desplazamiento natural y desactivar al teclear
+run_as_user kwriteconfig6 --file kcminputrc --group "Libinput" --group "Touchpad" --key "TapToClick" true 2>/dev/null || true
+run_as_user kwriteconfig6 --file kcminputrc --group "Libinput" --group "Touchpad" --key "NaturalScroll" true 2>/dev/null || true
+run_as_user kwriteconfig6 --file kcminputrc --group "Libinput" --group "Touchpad" --key "DisableWhileTyping" true 2>/dev/null || true
 
-# Energía: No suspender al estar conectado a la corriente (Workstation de desarrollo)
-run_as_user gsettings set org.gnome.settings-daemon.plugins.power sleep-inactive-ac-type 'nothing' 2>/dev/null || true
-run_as_user gsettings set org.gnome.settings-daemon.plugins.power power-button-action 'interactive' 2>/dev/null || true
-run_as_user gsettings set org.gnome.desktop.interface show-battery-percentage true 2>/dev/null || true
+# Energía PowerDevil (AC): evitar suspensión automática en estación de trabajo conectada a corriente
+run_as_user kwriteconfig6 --file powerdevilrc --group "AC" --group "SuspendAndShutdown" --key "AutoSuspendAction" 0 2>/dev/null || true
+run_as_user kwriteconfig6 --file powerdevilrc --group "AC" --group "SuspendAndShutdown" --key "LidAction" 0 2>/dev/null || true
 
-# Luz nocturna suave para sesiones nocturnas de desarrollo
-run_as_user gsettings set org.gnome.settings-daemon.plugins.color night-light-enabled true 2>/dev/null || true
-run_as_user gsettings set org.gnome.settings-daemon.plugins.color night-light-temperature 4000 2>/dev/null || true
+# Luz nocturna suave (4000K) en KWin NightColor
+run_as_user kwriteconfig6 --file kwinrc --group "NightColor" --key "Active" true 2>/dev/null || true
+run_as_user kwriteconfig6 --file kwinrc --group "NightColor" --key "NightTemperature" 4000 2>/dev/null || true
+run_as_user qdbus6 org.kde.KWin /ColorCorrect org.kde.kwin.ColorCorrect.setNightColorActive true 2>/dev/null || true
+run_as_user qdbus6 org.kde.KWin /KWin reconfigure 2>/dev/null || true
 
 # Permisos de brillo y dispositivos de entrada para el usuario
 $SUDO usermod -aG video,input "$REAL_USER" 2>/dev/null || true
 
 echo "================================================================="
-echo "✅ Optimización para portátil (CachyOS + GNOME) completada con éxito."
+echo "✅ Optimización para portátil (CachyOS + KDE Plasma 6) completada con éxito."
 echo "================================================================="

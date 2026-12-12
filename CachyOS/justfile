@@ -1,17 +1,17 @@
 # CachyOS Environment Configuration Justfile
-# (CachyOS + GNOME)
+# (CachyOS + KDE Plasma 6)
 
-# Instala todo el entorno por defecto (Auto-deteccion de CPU / Portatil AMD)
-setup-all: post-install laptop tuning gnome-setup shell security fonts fastfetch kitty yt-dlp virtualization cockpit ides git-setup languages podman-setup
-    @echo "🚀 Entorno completo de CachyOS (GNOME) configurado. Por favor, reinicia el sistema."
+# Instala todo el entorno por defecto (Auto-deteccion de CPU / Portatil AMD HP ProBook 455 G10)
+setup-all: post-install laptop tuning kde-setup shell security fonts fastfetch kitty yt-dlp virtualization cockpit ides git-setup languages podman-setup
+    @echo "🚀 Entorno completo de CachyOS (KDE Plasma 6) configurado. Por favor, reinicia el sistema."
 
-# Perfil completo para Portatil de desarrollo (AMD Ryzen + Virtualizacion + Contenedores)
-setup-laptop-amd: post-install-amd laptop tuning gnome-setup shell security fonts fastfetch kitty yt-dlp virtualization cockpit ides git-setup languages podman-setup
-    @echo "🚀 Entorno Portatil AMD Ryzen (GNOME) configurado con exito. Por favor, reinicia el sistema."
+# Perfil completo para Portatil de desarrollo (AMD Ryzen 7 7730U + Virtualizacion + Contenedores)
+setup-laptop-amd: post-install-amd laptop tuning kde-setup shell security fonts fastfetch kitty yt-dlp virtualization cockpit ides git-setup languages podman-setup
+    @echo "🚀 Entorno Portatil AMD Ryzen (KDE Plasma 6) configurado con exito. Por favor, reinicia el sistema."
 
 # Perfil para Sobremesa (Intel Core - Sin virtualizacion ni bateria)
-setup-media-desktop: post-install-intel tuning gnome-setup shell security fonts fastfetch kitty yt-dlp
-    @echo "🚀 Entorno Sobremesa Intel (GNOME) configurado con exito. Por favor, reinicia el sistema."
+setup-media-desktop: post-install-intel tuning kde-setup shell security fonts fastfetch kitty yt-dlp
+    @echo "🚀 Entorno Sobremesa Intel (KDE Plasma 6) configurado con exito. Por favor, reinicia el sistema."
 
 # =============================================================================
 # CONFIGURACION BASE DEL SISTEMA
@@ -21,31 +21,39 @@ setup-media-desktop: post-install-intel tuning gnome-setup shell security fonts 
 post-install:
     ./Setup/post-install.sh
 
-# Configuracion post-instalacion para AMD Ryzen (Kernel, firmware-amd, RADV, Mesa, PipeWire, GNOME)
+# Configuracion post-instalacion para AMD Ryzen (Kernel, firmware-amd, RADV, Mesa, PipeWire, KDE Plasma 6)
 post-install-amd:
     ./Setup/post-install-amd.sh
 
-# Configuracion post-instalacion para Intel Core (Kernel, microcodigo Intel, VA-API Intel, PipeWire, GNOME)
+# Configuracion post-instalacion para Intel Core (Kernel, microcodigo Intel, VA-API Intel, PipeWire, KDE Plasma 6)
 post-install-intel:
     ./Setup/post-install-intel.sh
 
-# Optimizacion para portatiles de desarrollo (Touchpad, Bateria, Bluetooth, tuned-ppd, persistencia de brillo)
+# Optimizacion para portatiles de desarrollo (Touchpad, Bateria, Bluetooth, power-profiles-daemon, brillo)
 laptop:
     ./Setup/laptop-setup.sh
 
-# Personalizacion y configuracion de GNOME (Modo oscuro, gsettings, Mutter VRR, Nautilus, atajos)
-gnome-setup:
-    ./Setup/gnome-settings.sh
+# Personalizacion y configuracion de KDE Plasma 6 (KWin, Dolphin, Kitty Ctrl+Alt+T, GTK sync, servicemenus)
+kde-setup:
+    ./Setup/kde-settings.sh
 
-# Extensiones de GNOME Shell desde repositorios (Dash to Dock, AppIndicator, Blur, etc.)
-gnome-extensions:
-    ./Setup/gnome-extensions.sh
+# Estado detallado del entorno KDE Plasma 6
+kde-status:
+    ./Setup/kde-settings.sh --status
 
-# Estado de las extensiones de GNOME Shell
-gnome-extensions-status:
-    ./Setup/gnome-extensions.sh --status
+# Aplicar tema oscuro oficial Breeze Dark en KDE Plasma 6
+kde-dark:
+    ./Setup/kde-settings.sh --breeze-dark
 
-# Optimizaciones avanzadas de rendimiento (Sysctl, limites, Systemd, Tracker, Distrobox para CachyOS + GNOME)
+# Aplicar tema claro oficial Breeze Light en KDE Plasma 6
+kde-light:
+    ./Setup/kde-settings.sh --breeze-light
+
+# Listar temas globales, esquemas de color, iconos y Kvantum disponibles
+kde-list:
+    ./Setup/kde-settings.sh --list
+
+# Optimizaciones avanzadas de rendimiento (Sysctl, limites, Systemd, Baloo, Distrobox para CachyOS + KDE)
 tuning:
     ./Setup/cachyos-tuning.sh
 

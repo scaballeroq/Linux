@@ -1,6 +1,6 @@
 #!/bin/bash
 # ==============================================================================
-# cachyos-tuning.sh - Optimizador y Ajuste de Rendimiento para CachyOS + GNOME
+# cachyos-tuning.sh - Optimizador y Ajuste de Rendimiento para CachyOS + KDE Plasma 6
 # ==============================================================================
 #
 # Uso:
@@ -10,8 +10,8 @@
 #   ./cachyos-tuning.sh --sysctl      -> Aplica únicamente los ajustes de Kernel Sysctl
 #   ./cachyos-tuning.sh --limits      -> Aplica límites de descriptores (limits.d y systemd)
 #   ./cachyos-tuning.sh --services    -> Configura servicios de alto rendimiento (Ananicy, UKSMD, irqbalance, fstrim)
-#   ./cachyos-tuning.sh --gnome       -> Aplica optimizaciones específicas de GNOME y exclusiones de Tracker
-#   ./cachyos-tuning.sh --tracker-fast -> Configura Tracker para excluir masivamente carpetas de desarrollo
+#   ./cachyos-tuning.sh --kde        -> Aplica optimizaciones específicas de KDE Plasma 6 / KWin y exclusiones de Baloo
+#   ./cachyos-tuning.sh --baloo-fast -> Configura Baloo para excluir masivamente carpetas de desarrollo
 #   ./cachyos-tuning.sh --help        -> Muestra la ayuda interactiva
 #
 # ==============================================================================
@@ -28,7 +28,7 @@ else
     SUDO=""
 fi
 
-# Detectar usuario real en caso de sudo para configuraciones de usuario de GNOME
+# Detectar usuario real en caso de sudo para configuraciones de usuario de KDE Plasma 6
 if [ -n "${SUDO_USER:-}" ] && [ "$SUDO_USER" != "root" ]; then
     REAL_USER="$SUDO_USER"
     USER_HOME=$(getent passwd "$SUDO_USER" | cut -d: -f6)
@@ -48,20 +48,20 @@ run_as_user() {
 
 show_help() {
     cat <<EOF
-⚡ Optimizador y Ajuste de Rendimiento - CachyOS (GNOME Workstation)
+⚡ Optimizador y Ajuste de Rendimiento - CachyOS (KDE Plasma 6 Workstation)
 
 Uso:
   $0 [OPCION]
 
 Opciones principales:
-  (sin argumentos)       Aplica todas las optimizaciones recomendadas (Kernel, Límites, Servicios, GNOME/Tracker, Systemd y Distrobox).
-  --status, -s           Muestra el estado actual de sysctl, límites, ZRAM, Ananicy-CPP, UKSMD, Tracker y servicios.
+  (sin argumentos)       Aplica todas las optimizaciones recomendadas (Kernel, Límites, Servicios, KDE/Baloo, Systemd y Distrobox).
+  --status, -s           Muestra el estado actual de sysctl, límites, ZRAM, Ananicy-CPP, UKSMD, Baloo y servicios.
   --no-install           Aplica las configuraciones de kernel, límites y entorno sin descargar paquetes con pacman.
   --sysctl               Aplica únicamente la configuración de parámetros de Kernel Sysctl.
   --limits               Aplica límites de descriptores y memoria (limits.d y systemd system/user).
   --services             Configura e inicia Ananicy-CPP, UKSMD, irqbalance y fstrim.
-  --gnome                Aplica optimizaciones de respuesta de GNOME Mutter (VRR) y exclusiones de Tracker.
-  --tracker-fast         Configura Tracker para excluir carpetas pesadas de desarrollo (node_modules, target, etc.).
+  --kde                  Aplica optimizaciones de respuesta de KWin Wayland y exclusiones de Baloo.
+  --baloo-fast           Configura el indexador Baloo para excluir carpetas pesadas de desarrollo (node_modules, target, etc.).
   --help, -h             Muestra este mensaje de ayuda.
 
 Optimizaciones incluidas:
@@ -72,8 +72,8 @@ Optimizaciones incluidas:
   3. Servicios CachyOS:  Ananicy-CPP (Auto-Nice con reglas CachyOS), UKSMD (deduplicación KSM RAM),
                          irqbalance (balanceo multinúcleo de interrupciones) y fstrim.timer (mantenimiento NVMe/SSD).
   4. Systemd Timeouts:   Reducción de DefaultTimeoutStopSec y AbortSec a 10s para apagados/reinicios instantáneos.
-  5. GNOME / Mutter:     Habilitación de VRR (Variable Refresh Rate) y escalado framebuffer para multi-monitor.
-  6. Tracker File Indexer: Exclusiones masivas de directorios de desarrollo para prevenir saturación de CPU/disco.
+  5. KDE / KWin Wayland: Ajustes de fluidez en KWin y configuración de compositor.
+  6. Baloo File Indexer: Exclusiones masivas de directorios de desarrollo para prevenir saturación de CPU/disco.
   7. Contenedores:       Instalación de Distrobox y Podman para entornos aislados.
 EOF
 }
@@ -81,7 +81,7 @@ EOF
 # 1. Mostrar estado actual
 show_status() {
     echo "================================================================="
-    echo "🔍 ESTADO DE RENDIMIENTO Y OPTIMIZACIONES - CACHYOS (GNOME)"
+    echo "🔍 ESTADO DE RENDIMIENTO Y OPTIMIZACIONES - CACHYOS (KDE PLASMA 6)"
     echo "================================================================="
     echo "• Kernel:                        $(uname -r)"
     echo "• Planificador CPU Governor:     $(cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_governor 2>/dev/null || echo 'n/a')"
@@ -108,8 +108,8 @@ show_status() {
     echo "• Irqbalance (Distribución IRQ): $(systemctl is-active --quiet irqbalance.service 2>/dev/null && echo 'Activo' || echo 'Inactivo / No instalado')"
     echo "• Fstrim Timer (Mantenimiento SSD): $(systemctl is-enabled --quiet fstrim.timer 2>/dev/null && echo 'Habilitado' || echo 'Inactivo')"
     echo "-----------------------------------------------------------------"
-    echo "• GNOME Mutter VRR / Scaling:    $(run_as_user gsettings get org.gnome.mutter experimental-features 2>/dev/null || echo 'n/a')"
-    echo "• GNOME Tema de Color:           $(run_as_user gsettings get org.gnome.desktop.interface color-scheme 2>/dev/null || echo 'n/a')"
+    echo "• KDE Plasma Tema Global:        $(run_as_user kreadconfig6 --file kdeglobals --group KDE --key LookAndFeelPackage 2>/dev/null || echo 'n/a')"
+    echo "• Baloo Indexer Estado:          $(run_as_user balooctl6 status 2>/dev/null | head -n1 || echo 'n/a')"
     echo "================================================================="
 }
 
@@ -119,7 +119,7 @@ apply_sysctl_tuning() {
 
     $SUDO tee /etc/sysctl.d/99-cachyos-tuning.conf > /dev/null << 'EOF'
 # =============================================================================
-# CACHYOS HIGH-PERFORMANCE SYSCTL TUNING (GNOME Workstation)
+# CACHYOS HIGH-PERFORMANCE SYSCTL TUNING (KDE Plasma 6 Workstation)
 # =============================================================================
 
 # 1. Monitoreo de Sistema y Descriptores de Inotify
@@ -237,24 +237,23 @@ EOF
     echo "✅ Timeout de apagado en Systemd configurado a 10 segundos (evita bloqueos al reiniciar)."
 }
 
-# 6. Optimización de GNOME (Mutter VRR y exclusiones de Tracker)
-apply_gnome_tuning() {
-    echo "🎨 [5/6] Configurando optimizaciones de fluidez de GNOME y exclusiones del indexador Tracker..."
+# 6. Optimización de KDE Plasma 6 (KWin Wayland y exclusiones de Baloo)
+apply_kde_tuning() {
+    echo "🎨 [5/6] Configurando optimizaciones de fluidez de KWin y exclusiones del indexador Baloo..."
 
-    # Características avanzadas de Mutter (VRR y soporte multi-pantalla fractional)
-    run_as_user gsettings set org.gnome.mutter experimental-features "['variable-refresh-rate', 'scale-monitor-framebuffer']" 2>/dev/null || true
-    run_as_user gsettings set org.gnome.mutter center-new-windows true 2>/dev/null || true
+    # KWin Wayland: Baja latencia y suavidad de animaciones
+    run_as_user kwriteconfig6 --file kwinrc --group "Compositing" --key "LatencyPolicy" "Low" 2>/dev/null || true
+    run_as_user qdbus6 org.kde.KWin /KWin reconfigure 2>/dev/null || true
 
-    # Optimización del indexador Tracker 3 (LocalSearch) para estaciones de desarrollo:
+    # Optimización del indexador Baloo para estaciones de desarrollo:
     # Excluir carpetas masivas de dependencias y compilación para no saturar I/O
-    if run_as_user gsettings list-schemas | grep -q "org.freedesktop.Tracker3.Miner.Files"; then
-        run_as_user gsettings set org.freedesktop.Tracker3.Miner.Files index-on-battery false 2>/dev/null || true
-        run_as_user gsettings set org.freedesktop.Tracker3.Miner.Files ignored-directories \
-            "['node_modules', '.git', '.venv', '.cargo', 'target', 'build', 'dist', '.cache', '.npm', '.rustup', '.local/share/Steam']" 2>/dev/null || true
-        echo "ℹ️ Tracker 3 configurado con exclusiones inteligentes para desarrollo."
+    if command -v balooctl6 &>/dev/null; then
+        run_as_user kwriteconfig6 --file baloofilerc --group "General" --key "only basic indexing" "true" 2>/dev/null || true
+        run_as_user kwriteconfig6 --file baloofilerc --group "General" --key "exclude filters" "*~,*.part,*.o,*.la,*.lo,*.loT,*.moc,moc_*.cpp,qrc_*.cpp,ui_*.h,cmake_install.cmake,CMakeCache.txt,CTestTestfile.cmake,libtool,config.status,confdefs.h,autom4te,conftest,confstat,Makefile.am,*.csproj,*.rej,*.orig,*.pyc,*.pyo,__pycache__,node_modules,.git,.venv,.cargo,target,build,dist,.cache,.npm,.rustup" 2>/dev/null || true
+        echo "ℹ️ Baloo configurado con exclusiones inteligentes para desarrollo."
     fi
 
-    echo "✅ Optimizaciones de GNOME y Tracker aplicadas."
+    echo "✅ Optimizaciones de KDE Plasma 6 y Baloo aplicadas."
 }
 
 # 7. Herramientas de Desarrollo y Contenedores (Distrobox + Podman)
@@ -276,7 +275,7 @@ case "${1:-}" in
         ;;
     --sysctl)
         echo "================================================================="
-        echo "⚙️ APLICANDO SYSCTL TUNING - CACHYOS (GNOME)"
+        echo "⚙️ APLICANDO SYSCTL TUNING - CACHYOS (KDE PLASMA 6)"
         echo "================================================================="
         apply_sysctl_tuning
         echo "✅ Sysctl aplicado con éxito."
@@ -295,44 +294,44 @@ case "${1:-}" in
         apply_cachyos_services
         echo "✅ Servicios configurados con éxito."
         ;;
-    --gnome)
+    --kde)
         echo "================================================================="
-        echo "🎨 OPTIMIZANDO GNOME Y TRACKER INDEXER"
+        echo "🎨 OPTIMIZANDO KDE PLASMA 6 Y BALOO INDEXER"
         echo "================================================================="
-        apply_gnome_tuning
-        echo "✅ Optimizaciones de GNOME aplicadas con éxito."
+        apply_kde_tuning
+        echo "✅ Optimizaciones de KDE Plasma 6 aplicadas con éxito."
         ;;
-    --tracker-fast)
+    --baloo-fast)
         echo "================================================================="
-        echo "🗂️ CONFIGURANDO EXCLUSIONES DE TRACKER 3 PARA DESARROLLO"
+        echo "🗂️ CONFIGURANDO EXCLUSIONES DE BALOO PARA DESARROLLO"
         echo "================================================================="
-        apply_gnome_tuning
-        echo "✅ Exclusiones de Tracker aplicadas."
+        apply_kde_tuning
+        echo "✅ Exclusiones de Baloo aplicadas."
         ;;
     --no-install)
         echo "================================================================="
-        echo "⚡ APLICANDO OPTIMIZACIONES CACHYOS (GNOME) [SIN PAQUETES]"
+        echo "⚡ APLICANDO OPTIMIZACIONES CACHYOS (KDE PLASMA 6) [SIN PAQUETES]"
         echo "================================================================="
         apply_sysctl_tuning
         apply_limits_tuning
         apply_systemd_tuning
-        apply_gnome_tuning
+        apply_kde_tuning
         echo ""
         echo "✅ Optimizaciones de sistema aplicadas con éxito."
         ;;
     "")
         echo "================================================================="
-        echo "⚡ INICIANDO OPTIMIZACIÓN AVANZADA - CACHYOS (GNOME)"
+        echo "⚡ INICIANDO OPTIMIZACIÓN AVANZADA - CACHYOS (KDE PLASMA 6)"
         echo "================================================================="
         apply_sysctl_tuning
         apply_limits_tuning
         apply_cachyos_services
         apply_systemd_tuning
-        apply_gnome_tuning
+        apply_kde_tuning
         install_dev_tools
         echo ""
         echo "================================================================="
-        echo "✅ Optimización completa de CachyOS (GNOME Workstation) finalizada."
+        echo "✅ Optimización completa de CachyOS (KDE Plasma 6 Workstation) finalizada."
         echo "================================================================="
         ;;
     *)
