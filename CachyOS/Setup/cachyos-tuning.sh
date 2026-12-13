@@ -37,10 +37,18 @@ else
     USER_HOME="${HOME:-/home/$REAL_USER}"
 fi
 
-# Ejecutar comandos de configuración en el contexto del usuario real
+REAL_UID=$(id -u "$REAL_USER" 2>/dev/null || echo "1000")
+
+# Ejecutar comandos de configuración en el contexto del usuario real (incluyendo D-Bus/Wayland)
 run_as_user() {
     if [ -n "${SUDO_USER:-}" ] && [ "$SUDO_USER" != "root" ]; then
-        sudo -u "$REAL_USER" env HOME="$USER_HOME" "$@"
+        sudo -u "$REAL_USER" env \
+            HOME="$USER_HOME" \
+            USER="$REAL_USER" \
+            XDG_RUNTIME_DIR="/run/user/$REAL_UID" \
+            DBUS_SESSION_BUS_ADDRESS="${DBUS_SESSION_BUS_ADDRESS:-unix:path=/run/user/$REAL_UID/bus}" \
+            WAYLAND_DISPLAY="${WAYLAND_DISPLAY:-wayland-0}" \
+            "$@"
     else
         "$@"
     fi
@@ -59,18 +67,17 @@ Opciones principales:
   --no-install           Aplica las configuraciones de kernel, límites y entorno sin descargar paquetes con pacman.
   --sysctl               Aplica únicamente la configuración de parámetros de Kernel Sysctl.
   --limits               Aplica límites de descriptores y memoria (limits.d y systemd system/user).
-  --services             Configura e inicia Ananicy-CPP, UKSMD, irqbalance y fstrim.
+  --services             Configura e inicia Ananicy-CPP, fstrim.timer y paccache.timer.
   --kde                  Aplica optimizaciones de respuesta de KWin Wayland y exclusiones de Baloo.
   --baloo-fast           Configura el indexador Baloo para excluir carpetas pesadas de desarrollo (node_modules, target, etc.).
   --help, -h             Muestra este mensaje de ayuda.
 
 Optimizaciones incluidas:
-  1. Sysctl Kernel:      Inotify ampliado (1M watches, 8K instancias), max_map_count (16M), ZRAM swappiness (180),
-                         vm.page-cluster=0 (crítico para ZRAM), dirty ratios equilibrados y TCP BBR + FastOpen.
-  2. Límites de Proceso: Descriptores (1M nofile), memoria bloqueada (memlock) y límites en systemd system/user
+  1. Sysctl Kernel:      Inotify ampliado (1M watches, 8K instancias), max_map_count (16M), ZRAM swappiness (150),
+                         vm.page-cluster=0 (crítico para ZRAM), dirty ratios NVMe (3/10) y TCP BBR + CAKE + FastOpen.
+  2. Límites de Proceso: Descriptores (512K soft / 1M hard), memlock ilimitado y límites en systemd system/user
                          para que aplicaciones GUI (IDEs, compiladores, navegadores) hereden los límites.
-  3. Servicios CachyOS:  Ananicy-CPP (Auto-Nice con reglas CachyOS), UKSMD (deduplicación KSM RAM),
-                         irqbalance (balanceo multinúcleo de interrupciones) y fstrim.timer (mantenimiento NVMe/SSD).
+  3. Servicios CachyOS:  Ananicy-CPP (Auto-Nice con reglas CachyOS), fstrim.timer (NVMe) y paccache.timer (caché Pacman).
   4. Systemd Timeouts:   Reducción de DefaultTimeoutStopSec y AbortSec a 10s para apagados/reinicios instantáneos.
   5. KDE / KWin Wayland: Ajustes de fluidez en KWin y configuración de compositor.
   6. Baloo File Indexer: Exclusiones masivas de directorios de desarrollo para prevenir saturación de CPU/disco.
@@ -98,15 +105,16 @@ show_status() {
     echo "• net.ipv4.tcp_congestion_ctrl:  $(sysctl -n net.ipv4.tcp_congestion_control 2>/dev/null || echo 'n/a')"
     echo "• net.ipv4.tcp_fastopen:         $(sysctl -n net.ipv4.tcp_fastopen 2>/dev/null || echo 'n/a')"
     echo "-----------------------------------------------------------------"
-    echo "• Límite nofile (ulimit -n):     $(ulimit -n 2>/dev/null || echo 'n/a')"
+    echo "• Límite nofile (ulimit -n):     $(run_as_user bash -c 'ulimit -n' 2>/dev/null || echo 'n/a')"
     echo "• Systemd DefaultLimitNOFILE:    $(grep -h "DefaultLimitNOFILE" /etc/systemd/system.conf.d/*.conf /etc/systemd/user.conf.d/*.conf 2>/dev/null | head -n1 || echo 'Por defecto')"
     echo "• Systemd Stop Timeout:          $(grep -h "DefaultTimeoutStopSec" /etc/systemd/system.conf.d/*.conf 2>/dev/null | head -n1 || echo 'Por defecto')"
     echo "-----------------------------------------------------------------"
     echo "• ZRAM Swap Activo:              $(if command -v zramctl &>/dev/null && [ -n "$(zramctl 2>/dev/null)" ]; then echo 'Sí ('"$(zramctl --noheadings -o ALGORITHM,DISKSIZE 2>/dev/null | head -n1)"')'; else echo 'No / Inactivo'; fi)"
-    echo "• Ananicy-CPP (Auto-Nice):       $(systemctl is-active --quiet ananicy-cpp.service 2>/dev/null && echo 'Activo' || echo 'Inactivo / No instalado')"
-    echo "• UKSMD (Deduplicación RAM):     $(systemctl is-active --quiet uksmd.service 2>/dev/null && echo 'Activo' || echo 'Inactivo / No instalado')"
-    echo "• Irqbalance (Distribución IRQ): $(systemctl is-active --quiet irqbalance.service 2>/dev/null && echo 'Activo' || echo 'Inactivo / No instalado')"
+    echo "• Ananicy-CPP (Auto-Nice):       $(systemctl is-active --quiet ananicy-cpp.service 2>/dev/null && echo 'Activo' || (systemctl is-enabled --quiet ananicy-cpp.service 2>/dev/null && echo 'Habilitado' || echo 'Inactivo / No instalado'))"
+    echo "• SCX Loader (sched_ext):        $(systemctl is-active --quiet scx_loader.service 2>/dev/null && echo 'Activo' || (systemctl list-unit-files scx_loader.service &>/dev/null && echo 'Instalado (Inactivo)' || echo 'No instalado'))"
+    echo "• Power Profiles (amd-pstate):   $(systemctl is-active --quiet power-profiles-daemon.service 2>/dev/null && echo "Activo ($(powerprofilesctl get 2>/dev/null || echo 'ok'))" || echo 'Inactivo')"
     echo "• Fstrim Timer (Mantenimiento SSD): $(systemctl is-enabled --quiet fstrim.timer 2>/dev/null && echo 'Habilitado' || echo 'Inactivo')"
+    echo "• Paccache Timer (Limpieza):     $(systemctl is-enabled --quiet paccache.timer 2>/dev/null && echo 'Habilitado' || echo 'Inactivo')"
     echo "-----------------------------------------------------------------"
     echo "• KDE Plasma Tema Global:        $(run_as_user kreadconfig6 --file kdeglobals --group KDE --key LookAndFeelPackage 2>/dev/null || echo 'n/a')"
     echo "• Baloo Indexer Estado:          $(run_as_user balooctl6 status 2>/dev/null | head -n1 || echo 'n/a')"
@@ -117,9 +125,15 @@ show_status() {
 apply_sysctl_tuning() {
     echo "⚙️ [1/6] Configurando optimizaciones del Kernel (Sysctl)..."
 
+    # Asegurar que el módulo tcp_bbr esté cargado y persistente para que BBR funcione al arranque
+    $SUDO modprobe tcp_bbr 2>/dev/null || true
+    $SUDO tee /etc/modules-load.d/99-tcp-bbr.conf > /dev/null << 'EOF'
+tcp_bbr
+EOF
+
     $SUDO tee /etc/sysctl.d/99-cachyos-tuning.conf > /dev/null << 'EOF'
 # =============================================================================
-# CACHYOS HIGH-PERFORMANCE SYSCTL TUNING (KDE Plasma 6 Workstation)
+# CACHYOS HIGH-PERFORMANCE SYSCTL TUNING (HP ProBook 455 G10 / 32GB / NVMe)
 # =============================================================================
 
 # 1. Monitoreo de Sistema y Descriptores de Inotify
@@ -129,19 +143,20 @@ fs.file-max = 2097152
 
 # 2. Memoria Virtual y Gestor de Mapas de Memoria
 vm.max_map_count = 16777216
+vm.compaction_proactiveness = 0
 
-# 3. ZRAM y Swappiness agresivo optimizado para memoria comprimida
-vm.swappiness = 180
+# 3. ZRAM y Swappiness optimizado para 32 GB RAM + ZRAM ZSTD
+vm.swappiness = 150
 vm.watermark_boost_factor = 0
 vm.watermark_scale_factor = 125
 vm.page-cluster = 0
 
-# 4. Presión de Caché VFS y Gestión de Páginas Sucias (Dirty Ratio)
+# 4. Presión de Caché VFS y Gestión de Páginas Sucias (NVMe Kioxia 512 GB)
 vm.vfs_cache_pressure = 50
-vm.dirty_background_ratio = 5
+vm.dirty_background_ratio = 3
 vm.dirty_ratio = 10
 
-# 5. Red TCP / Stack de Red de Alta Velocidad (BBR y FastOpen)
+# 5. Red TCP / Stack de Red de Alta Velocidad (BBR, CAKE y FastOpen)
 net.core.default_qdisc = cake
 net.ipv4.tcp_congestion_control = bbr
 net.ipv4.tcp_fastopen = 3
@@ -173,7 +188,7 @@ EOF
 
     $SUDO tee /etc/systemd/system.conf.d/99-limits.conf > /dev/null << 'EOF'
 [Manager]
-DefaultLimitNOFILE=1048576:1048576
+DefaultLimitNOFILE=524288:1048576
 DefaultLimitMEMLOCK=infinity
 DefaultLimitNPROC=512000
 DefaultTasksMax=infinity
@@ -181,7 +196,7 @@ EOF
 
     $SUDO tee /etc/systemd/user.conf.d/99-limits.conf > /dev/null << 'EOF'
 [Manager]
-DefaultLimitNOFILE=1048576:1048576
+DefaultLimitNOFILE=524288:1048576
 DefaultLimitMEMLOCK=infinity
 DefaultLimitNPROC=512000
 DefaultTasksMax=infinity
@@ -193,28 +208,22 @@ EOF
 
 # 4. Servicios de Alto Rendimiento y Mantenimiento de CachyOS
 apply_cachyos_services() {
-    echo "🚀 [3/6] Verificando e instalando Ananicy-CPP, UKSMD, Irqbalance y temporizadores..."
+    echo "🚀 [3/6] Verificando e instalando Ananicy-CPP, pacman-contrib y temporizadores..."
 
     $SUDO pacman -S --needed --noconfirm \
         ananicy-cpp \
         cachyos-ananicy-rules \
-        irqbalance 2>/dev/null || \
-    $SUDO pacman -S --needed --noconfirm ananicy-cpp irqbalance 2>/dev/null || true
-
-    $SUDO pacman -S --needed --noconfirm uksmd 2>/dev/null || true
+        pacman-contrib 2>/dev/null || \
+    $SUDO pacman -S --needed --noconfirm ananicy-cpp pacman-contrib 2>/dev/null || true
 
     $SUDO systemctl enable --now ananicy-cpp.service 2>/dev/null || true
-    if systemctl list-unit-files uksmd.service &>/dev/null; then
-        $SUDO systemctl enable --now uksmd.service 2>/dev/null || true
-    fi
-    $SUDO systemctl enable --now irqbalance.service 2>/dev/null || true
     $SUDO systemctl enable --now fstrim.timer 2>/dev/null || true
 
     if systemctl list-unit-files paccache.timer &>/dev/null; then
         $SUDO systemctl enable --now paccache.timer 2>/dev/null || true
     fi
 
-    echo "✅ Servicios de rendimiento (Ananicy-CPP, UKSMD, Irqbalance, fstrim) habilitados."
+    echo "✅ Servicios de rendimiento (Ananicy-CPP, fstrim.timer, paccache.timer) habilitados."
 }
 
 # 5. Optimización de Timeouts de Apagado de Systemd
@@ -234,6 +243,7 @@ DefaultTimeoutStopSec=10s
 DefaultTimeoutAbortSec=10s
 EOF
 
+    $SUDO systemctl daemon-reexec 2>/dev/null || true
     echo "✅ Timeout de apagado en Systemd configurado a 10 segundos (evita bloqueos al reiniciar)."
 }
 
@@ -241,15 +251,16 @@ EOF
 apply_kde_tuning() {
     echo "🎨 [5/6] Configurando optimizaciones de fluidez de KWin y exclusiones del indexador Baloo..."
 
-    # KWin Wayland: Baja latencia y suavidad de animaciones
-    run_as_user kwriteconfig6 --file kwinrc --group "Compositing" --key "LatencyPolicy" "Low" 2>/dev/null || true
+    # KWin Wayland: Política equilibrada para 3 monitores 1080p@60Hz (evita micro-stutter)
+    run_as_user kwriteconfig6 --file kwinrc --group "Compositing" --key "LatencyPolicy" "Medium" 2>/dev/null || true
     run_as_user qdbus6 org.kde.KWin /KWin reconfigure 2>/dev/null || true
 
     # Optimización del indexador Baloo para estaciones de desarrollo:
     # Excluir carpetas masivas de dependencias y compilación para no saturar I/O
     if command -v balooctl6 &>/dev/null; then
         run_as_user kwriteconfig6 --file baloofilerc --group "General" --key "only basic indexing" "true" 2>/dev/null || true
-        run_as_user kwriteconfig6 --file baloofilerc --group "General" --key "exclude filters" "*~,*.part,*.o,*.la,*.lo,*.loT,*.moc,moc_*.cpp,qrc_*.cpp,ui_*.h,cmake_install.cmake,CMakeCache.txt,CTestTestfile.cmake,libtool,config.status,confdefs.h,autom4te,conftest,confstat,Makefile.am,*.csproj,*.rej,*.orig,*.pyc,*.pyo,__pycache__,node_modules,.git,.venv,.cargo,target,build,dist,.cache,.npm,.rustup" 2>/dev/null || true
+        run_as_user kwriteconfig6 --file baloofilerc --group "General" --key "exclude filters" "*~,*.part,*.o,*.la,*.lo,*.loT,*.moc,moc_*.cpp,qrc_*.cpp,ui_*.h,cmake_install.cmake,CMakeCache.txt,CTestTestfile.cmake,libtool,config.status,confdefs.h,autom4te,conftest,confstat,Makefile.am,*.csproj,*.rej,*.orig,*.pyc,*.pyo,__pycache__,node_modules,.next,.nuxt,.svelte-kit,.git,.hg,.svn,.venv,venv,.tox,.pytest_cache,.mypy_cache,.ruff_cache,.cargo,.rustup,.gradle,.m2,vendor,target,build,dist,out,.cache,.npm" 2>/dev/null || true
+        run_as_user balooctl6 restart 2>/dev/null || true
         echo "ℹ️ Baloo configurado con exclusiones inteligentes para desarrollo."
     fi
 

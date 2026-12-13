@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48" fill="none">
+  <defs>
+    <linearGradient id="agIdeGrad" x1="8" y1="8" x2="40" y2="40" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#00F5A0"/>
+      <stop offset="50%" stop-color="#00D9F5"/>
+      <stop offset="100%" stop-color="#A855F7"/>
+    </linearGradient>
+    <linearGradient id="agCodeGrad" x1="16" y1="26" x2="32" y2="42" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F72585"/>
+      <stop offset="100%" stop-color="#FF9A44"/>
+    </linearGradient>
+  </defs>
+  <path d="M24 7C19.5 7 16.5 15.2 12.4 26.8C10.8 31.2 9.2 35.2 8.9 36.8C8.6 38.1 10 38.7 11.5 37.8C14.8 35.8 18.6 32 24 32C29.4 32 33.2 35.8 36.5 37.8C38 38.7 39.4 38.1 39.1 36.8C38.8 35.2 37.2 31.2 35.6 26.8C31.5 15.2 28.5 7 24 7Z"
+        stroke="url(#agIdeGrad)"
+        stroke-width="3.2"
+        stroke-linecap="round"
+        stroke-linejoin="round"/>
+  <path d="M19.5 38.5L15.5 41.5L19.5 44.5M28.5 38.5L32.5 41.5L28.5 44.5M25.2 37.8L22.8 45.2"
+        stroke="url(#agCodeGrad)"
+        stroke-width="2.4"
+        stroke-linecap="round"
+        stroke-linejoin="round"/>
+</svg>

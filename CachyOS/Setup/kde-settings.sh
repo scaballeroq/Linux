@@ -46,6 +46,7 @@ run_as_user() {
             USER="$REAL_USER" \
             XDG_RUNTIME_DIR="/run/user/$REAL_UID" \
             DBUS_SESSION_BUS_ADDRESS="${DBUS_SESSION_BUS_ADDRESS:-unix:path=/run/user/$REAL_UID/bus}" \
+            WAYLAND_DISPLAY="${WAYLAND_DISPLAY:-wayland-0}" \
             "$@"
     else
         "$@"
@@ -311,13 +312,19 @@ $SUDO pacman -S --needed --noconfirm \
     kvantum \
     papirus-icon-theme 2>/dev/null || true
 
-# 2. Tipografía y Sincronización GTK
+# 2. Tipografía y Sincronización GTK (respetando el tema KDE activo)
 echo "🌙 [2/5] Sincronizando tipografía y compatibilidad GTK3/GTK4..."
 if fc-list "JetBrainsMono Nerd Font" 2>/dev/null | grep -i "JetBrainsMono" >/dev/null; then
     run_as_user kwriteconfig6 --file kdeglobals --group General --key fixed "JetBrainsMono Nerd Font,10,-1,5,50,0,0,0,0,0" 2>/dev/null || true
 fi
 
-sync_gtk "Breeze-Dark" "breeze-dark" "1"
+CURRENT_COLOR=$(run_as_user kreadconfig6 --file kdeglobals --group General --key ColorScheme 2>/dev/null || true)
+CURRENT_ICONS=$(run_as_user kreadconfig6 --file kdeglobals --group Icons --key Theme 2>/dev/null || true)
+if echo "$CURRENT_COLOR" | grep -qi "light"; then
+    sync_gtk "Breeze" "${CURRENT_ICONS:-breeze}" "0"
+else
+    sync_gtk "Breeze-Dark" "${CURRENT_ICONS:-breeze-dark}" "1"
+fi
 
 # 3. KWin Wayland: Ventanas, Botones y Luz Nocturna
 echo "🪟 [3/5] Configurando compositor KWin Wayland y Luz Nocturna..."
@@ -326,13 +333,13 @@ run_as_user kwriteconfig6 --file kwinrc --group "org.kde.kdecoration2" --key "Bu
 # Luz nocturna (Night Color) a 4000K para reducir fatiga visual
 run_as_user kwriteconfig6 --file kwinrc --group NightColor --key Active true 2>/dev/null || true
 run_as_user kwriteconfig6 --file kwinrc --group NightColor --key NightTemperature 4000 2>/dev/null || true
-run_as_user qdbus6 org.kde.KWin /ColorCorrect org.kde.kwin.ColorCorrect.setNightColorActive true 2>/dev/null || true
 run_as_user qdbus6 org.kde.KWin /KWin reconfigure 2>/dev/null || true
 
 # 4. Dolphin (Gestor de Archivos de KDE)
 echo "📂 [4/5] Optimizando Dolphin para desarrollo y productividad..."
-run_as_user kwriteconfig6 --file dolphinrc --group "General" --key "ViewMode" 1 2>/dev/null || true
-run_as_user kwriteconfig6 --file dolphinrc --group "PreviewSettings" --key "Plugins" "audiothumbnail,comicbookthumbnail,djvuthumbnail,dvrthumbnail,ebookthumbnail,exrthumbnail,directorythumbnail,fontthumbnail,imagethumbnail,jpegthumbnail,kraimagethumbnail,svgthumbnail,videothumbnail" 2>/dev/null || true
+# ViewMode: 0=Iconos, 1=Compacto, 2=Detalles
+run_as_user kwriteconfig6 --file dolphinrc --group "General" --key "ViewMode" 2 2>/dev/null || true
+run_as_user kwriteconfig6 --file dolphinrc --group "PreviewSettings" --key "Plugins" "audiothumbnail,comicbookthumbnail,directorythumbnail,djvuthumbnail,ebookthumbnail,exrthumbnail,ffmpegthumbs,fontthumbnail,imagethumbnail,jpegthumbnail,kraorathumbnail,opendocumentthumbnail,rawthumbnail,svgthumbnail" 2>/dev/null || true
 
 # 5. Terminal Kitty y Menús Contextuales KIO de Dolphin
 echo "🔗 [5/5] Configurando atajos de terminal y menús contextuales en Dolphin..."
@@ -346,7 +353,7 @@ run_as_user mkdir -p "$SERVICEMENUS_DIR"
 cat <<'EOF' | run_as_user tee "$SERVICEMENUS_DIR/open-in-kitty.desktop" > /dev/null
 [Desktop Entry]
 Type=Service
-ServiceTypes=KonqPopupMenu/Plugin
+X-KDE-ServiceTypes=KonqPopupMenu/Plugin
 MimeType=inode/directory;
 Actions=openInKitty;
 X-KDE-Priority=TopLevel
@@ -359,10 +366,11 @@ Icon=kitty
 Exec=kitty --directory "%f"
 EOF
 
-cat <<'EOF' | run_as_user tee "$SERVICEMENUS_DIR/open-in-antigravity.desktop" > /dev/null
+AGY_BIN=$(command -v agy || command -v antigravity || echo "agy")
+cat <<EOF | run_as_user tee "$SERVICEMENUS_DIR/open-in-antigravity.desktop" > /dev/null
 [Desktop Entry]
 Type=Service
-ServiceTypes=KonqPopupMenu/Plugin
+X-KDE-ServiceTypes=KonqPopupMenu/Plugin
 MimeType=inode/directory;
 Actions=openInAntigravity;
 X-KDE-Priority=TopLevel
@@ -372,24 +380,10 @@ Name=Abrir con Antigravity
 Name[es]=Abrir con Antigravity
 Name[en]=Open in Antigravity
 Icon=antigravity
-Exec=antigravity "%f"
+Exec=$AGY_BIN "%f"
 EOF
 
-cat <<'EOF' | run_as_user tee "$SERVICEMENUS_DIR/open-in-antigravity-ide.desktop" > /dev/null
-[Desktop Entry]
-Type=Service
-ServiceTypes=KonqPopupMenu/Plugin
-MimeType=inode/directory;
-Actions=openInAntigravityIde;
-X-KDE-Priority=TopLevel
-
-[Desktop Action openInAntigravityIde]
-Name=Abrir con Antigravity IDE
-Name[es]=Abrir con Antigravity IDE
-Name[en]=Open in Antigravity IDE
-Icon=antigravity-ide
-Exec=antigravity-ide "%f"
-EOF
+rm -f "$SERVICEMENUS_DIR/open-in-antigravity-ide.desktop" 2>/dev/null || true
 
 run_as_user chmod +x "$SERVICEMENUS_DIR"/*.desktop 2>/dev/null || true
 

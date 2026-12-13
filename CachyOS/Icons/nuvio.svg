@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48" fill="none">
+  <defs>
+    <linearGradient id="nuvioGrad" x1="8" y1="8" x2="40" y2="40" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#00D9F5"/>
+      <stop offset="50%" stop-color="#8B5CF6"/>
+      <stop offset="100%" stop-color="#F72585"/>
+    </linearGradient>
+  </defs>
+  <path d="M13 10.8C13 8.9 15.1 7.7 16.8 8.7L38.2 21.9C39.8 22.9 39.8 25.1 38.2 26.1L16.8 39.3C15.1 40.3 13 39.1 13 37.2V10.8Z"
+        stroke="url(#nuvioGrad)"
+        stroke-width="3.2"
+        stroke-linecap="round"
+        stroke-linejoin="round"/>
+  <path d="M20 18.2L30.2 24L20 29.8V18.2Z"
+        stroke="url(#nuvioGrad)"
+        stroke-width="2.6"
+        stroke-linecap="round"
+        stroke-linejoin="round"/>
+</svg>

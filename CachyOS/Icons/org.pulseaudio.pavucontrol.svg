@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48" fill="none">
+  <defs>
+    <linearGradient id="pavuGrad" x1="8" y1="8" x2="40" y2="40" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#00F5A0"/>
+      <stop offset="50%" stop-color="#4CC9F0"/>
+      <stop offset="100%" stop-color="#F72585"/>
+    </linearGradient>
+  </defs>
+  <path d="M12.7 35.3C9.8 32.4 8 28.4 8 24C8 15.2 15.2 8 24 8C32.8 8 40 15.2 40 24C40 28.4 38.2 32.4 35.3 35.3"
+        stroke="url(#pavuGrad)"
+        stroke-width="3.2"
+        stroke-linecap="round"/>
+  <circle cx="24" cy="25" r="10"
+          stroke="url(#pavuGrad)"
+          stroke-width="3.2"/>
+  <path d="M24 25L30.5 18.5"
+        stroke="url(#pavuGrad)"
+        stroke-width="3.2"
+        stroke-linecap="round"/>
+</svg>

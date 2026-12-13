@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48" fill="none">
+  <defs>
+    <linearGradient id="shellyGrad" x1="8" y1="8" x2="40" y2="40" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#4CC9F0"/>
+      <stop offset="50%" stop-color="#A855F7"/>
+      <stop offset="100%" stop-color="#FF5F6D"/>
+    </linearGradient>
+  </defs>
+  <path d="M17 38H31L33 41H15L17 38Z"
+        stroke="url(#shellyGrad)"
+        stroke-width="3"
+        stroke-linecap="round"
+        stroke-linejoin="round"/>
+  <path d="M17 38C11.5 34.5 8 28.5 8 22C8 13.5 15.2 7 24 7C32.8 7 40 13.5 40 22C40 28.5 36.5 34.5 31 38"
+        stroke="url(#shellyGrad)"
+        stroke-width="3.2"
+        stroke-linecap="round"
+        stroke-linejoin="round"/>
+  <path d="M24 38V11M20 38L14.5 14.5M28 38L33.5 14.5"
+        stroke="url(#shellyGrad)"
+        stroke-width="2.5"
+        stroke-linecap="round"/>
+</svg>
