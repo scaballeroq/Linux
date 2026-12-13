@@ -1,0 +1,140 @@
+{
+    "$schema": "https://github.com/fastfetch-cli/fastfetch/raw/dev/doc/json_schema.json",
+    // =========================================================================
+    //  CachyOS Workstation (KDE Plasma 6 Wayland) - KDE Neon Icons Theme
+    //  Paleta: Neon Cyan (0, 229, 255) & Neon Magenta (224, 64, 251)
+    // =========================================================================
+    "logo": {
+        "type": "kitty",
+        "source": "~/.config/fastfetch/kde-icons-logo.png",
+        "width": 28,
+        "height": 14,
+        "padding": {
+            "top": 1,
+            "left": 2,
+            "right": 3
+        }
+    },
+    "display": {
+        "separator": "  ",
+        "color": {
+            "keys": "38;2;0;229;255",
+            "title": "1;38;2;224;64;251"
+        },
+        "key": {
+            "width": 16
+        },
+        "bar": {
+            "char": {
+                "elapsed": "■",
+                "total": "･"
+            },
+            "width": 14,
+            "border": {
+                "left": "[",
+                "right": "]"
+            }
+        },
+        "percent": {
+            "type": 3
+        }
+    },
+    "modules": [
+        "title",
+        "separator",
+        {
+            "type": "custom",
+            "format": "\u001b[1;38;2;224;64;251m┌────────────────── HARDWARE ──────────────────┐\u001b[0m"
+        },
+        {
+            "type": "host",
+            "key": "  󰌢 Equipo"
+        },
+        {
+            "type": "cpu",
+            "key": "  󰻠 CPU",
+            "temp": true,
+            "showPeCoreCount": true
+        },
+        {
+            "type": "gpu",
+            "key": "  󰢮 GPU",
+            "temp": true
+        },
+        {
+            "type": "display",
+            "key": "  󰍹 Pantalla",
+            "compactType": "original-with-refresh-rate"
+        },
+        {
+            "type": "memory",
+            "key": "  󰑭 Memoria RAM"
+        },
+        {
+            "type": "swap",
+            "key": "  󰓡 Swap (ZRAM)"
+        },
+        {
+            "type": "disk",
+            "key": "  󰋊 NVMe (/)",
+            "folders": "/"
+        },
+        {
+            "type": "battery",
+            "key": "  󰁹 Batería"
+        },
+        {
+            "type": "custom",
+            "format": "\u001b[1;38;2;0;229;255m├──────────────── KDE PLASMA 6 ────────────────┤\u001b[0m"
+        },
+        {
+            "type": "os",
+            "key": "   Sistema"
+        },
+        {
+            "type": "kernel",
+            "key": "  󰌽 Kernel"
+        },
+        {
+            "type": "packages",
+            "key": "  󰏖 Paquetes"
+        },
+        {
+            "type": "de",
+            "key": "  󰕮 Escritorio"
+        },
+        {
+            "type": "wm",
+            "key": "  󱂬 Compositor"
+        },
+        {
+            "type": "theme",
+            "key": "  󰉼 Tema Plasma"
+        },
+        {
+            "type": "icons",
+            "key": "  󰀻 Iconos"
+        },
+        {
+            "type": "terminal",
+            "key": "  󰆍 Terminal"
+        },
+        {
+            "type": "shell",
+            "key": "  󰞷 Shell"
+        },
+        {
+            "type": "uptime",
+            "key": "  󰅐 Uptime"
+        },
+        {
+            "type": "custom",
+            "format": "\u001b[1;38;2;224;64;251m└──────────────────────────────────────────────┘\u001b[0m"
+        },
+        {
+            "type": "colors",
+            "paddingLeft": 2,
+            "symbol": "circle"
+        }
+    ]
+}

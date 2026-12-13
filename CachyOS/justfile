@@ -85,6 +85,14 @@ fonts:
 fastfetch:
     ./Setup/fastfetch.sh
 
+# Selector interactivo de temas para Fastfetch
+fastfetch-menu:
+    ./Setup/fastfetch.sh --menu
+
+# Estado de Fastfetch
+fastfetch-status:
+    ./Setup/fastfetch.sh --status
+
 # Terminal Kitty acelerada por GPU con tema oscuro y opacidad/blur
 kitty:
     ./Setup/kitty.sh

@@ -1,80 +1,154 @@
-// Fastfetch configuration for CachyOS
 {
     "$schema": "https://github.com/fastfetch-cli/fastfetch/raw/dev/doc/json_schema.json",
-    "logo": null,
+    // =========================================================================
+    //  CachyOS Workstation (KDE Plasma 6 Wayland) - Categorized Hero Theme
+    //  Color Primario: CachyOS Emerald/Cyan (RGB: 0, 212, 170 -> 38;2;0;212;170)
+    // =========================================================================
+    "logo": {
+        "type": "small",
+        "source": "cachyos",
+        "color": {
+            "1": "38;2;0;212;170",
+            "2": "38;2;255;255;255"
+        },
+        "padding": {
+            "top": 1,
+            "left": 2,
+            "right": 3
+        }
+    },
     "display": {
-        "separator": "  "
+        "separator": "  ",
+        "color": {
+            "keys": "38;2;0;212;170",
+            "title": "1;38;2;0;212;170"
+        },
+        "key": {
+            "width": 16
+        },
+        "bar": {
+            "char": {
+                "elapsed": "■",
+                "total": "･"
+            },
+            "width": 14,
+            "border": {
+                "left": "[",
+                "right": "]"
+            }
+        },
+        "percent": {
+            "type": 3
+        }
     },
     "modules": [
+        "title",
+        "separator",
         {
-            "key": "╭───────────╮",
-            "type": "custom"
+            "type": "custom",
+            "format": "\u001b[1;38;2;0;212;170m┌────────────────── HARDWARE ──────────────────┐\u001b[0m"
         },
         {
-            "key": "│ {#31} user    {#keys}│",
-            "type": "title",
-            "format": "{user-name}"
+            "type": "host",
+            "key": "  󰌢 Equipo"
         },
         {
-            "key": "│ {#32}󰇅 hname   {#keys}│",
-            "type": "title",
-            "format": "{host-name}"
-        },
-        {
-            "key": "│ {#33}󰅐 uptime  {#keys}│",
-            "type": "uptime"
-        },
-        {
-            "key": "│ {#34}{icon} distro  {#keys}│",
-            "type": "os"
-        },
-        {
-            "key": "│ {#35} kernel  {#keys}│",
-            "type": "kernel"
-        },
-        {
-            "key": "│ {#36}󰇄 desktop {#keys}│",
-            "type": "de"
-        },
-        {
-            "key": "│ {#31} term    {#keys}│",
-            "type": "terminal"
-        },
-        {
-            "key": "│ {#32} shell   {#keys}│",
-            "type": "shell"
-        },
-        {
-            "key": "│ {#33}󰍛 cpu     {#keys}│",
             "type": "cpu",
+            "key": "  󰻠 CPU",
+            "temp": true,
             "showPeCoreCount": true
         },
         {
-            "key": "│ {#34}󰉉 disk    {#keys}│",
+            "type": "gpu",
+            "key": "  󰢮 GPU",
+            "temp": true
+        },
+        {
+            "type": "display",
+            "key": "  󰍹 Pantalla",
+            "compactType": "original-with-refresh-rate"
+        },
+        {
+            "type": "memory",
+            "key": "  󰑭 Memoria RAM"
+        },
+        {
+            "type": "swap",
+            "key": "  󰓡 Swap (ZRAM)"
+        },
+        {
             "type": "disk",
+            "key": "  󰋊 NVMe (/)",
             "folders": "/"
         },
         {
-            "key": "│ {#35} memory  {#keys}│",
-            "type": "memory"
+            "type": "battery",
+            "key": "  󰁹 Batería"
         },
         {
-            "key": "│ {#36}󰩟 network {#keys}│",
-            "type": "localip",
-            "format": "{ipv4} ({ifname})"
+            "type": "custom",
+            "format": "\u001b[1;38;2;0;212;170m├─────────────────── SYSTEM ───────────────────┤\u001b[0m"
         },
         {
-            "key": "├───────────┤",
-            "type": "custom"
+            "type": "os",
+            "key": "   Sistema"
         },
         {
-            "key": "│ {#39} colors  {#keys}│",
+            "type": "kernel",
+            "key": "  󰌽 Kernel"
+        },
+        {
+            "type": "packages",
+            "key": "  󰏖 Paquetes"
+        },
+        {
+            "type": "uptime",
+            "key": "  󰅐 Uptime"
+        },
+        {
+            "type": "custom",
+            "format": "\u001b[1;38;2;0;212;170m├───────────── THEMING & DESKTOP ──────────────┤\u001b[0m"
+        },
+        {
+            "type": "de",
+            "key": "  󰕮 Escritorio"
+        },
+        {
+            "type": "wm",
+            "key": "  󱂬 Compositor"
+        },
+        {
+            "type": "theme",
+            "key": "  󰉼 Tema Plasma"
+        },
+        {
+            "type": "icons",
+            "key": "  󰀻 Iconos"
+        },
+        {
+            "type": "cursor",
+            "key": "  󰇀 Cursor"
+        },
+        {
+            "type": "terminal",
+            "key": "  󰆍 Terminal"
+        },
+        {
+            "type": "terminalfont",
+            "key": "  󰛖 Fuente"
+        },
+        {
+            "type": "shell",
+            "key": "  󰞷 Shell"
+        },
+        {
+            "type": "custom",
+            "format": "\u001b[1;38;2;0;212;170m└──────────────────────────────────────────────┘\u001b[0m"
+        },
+        {
             "type": "colors",
+            "paddingLeft": 2,
             "symbol": "circle"
-        },
-        {
-            "key": "╰───────────╯",
-            "type": "custom"
         }
     ]
 }
