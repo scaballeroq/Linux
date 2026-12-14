@@ -1,18 +1,26 @@
 [Unit]
 Description=Traefik Reverse Proxy
-Requires=network-online.target
-After=network-online.target
+Requires=network-online.target podman.socket
+After=network-online.target podman.socket
 
 [Container]
 ContainerName=traefik
 Image=docker.io/library/traefik:v3.2
+AutoUpdate=registry
+SecurityLabelDisable=true
+# Nota: Para puertos 80/443 en modo rootless se requiere net.ipv4.ip_unprivileged_port_start <= 80 (ver ./Setup/seguridad.sh)
 PublishPort=80:80
 PublishPort=443:443
-PublishPort=8080:8080
+PublishPort=127.0.0.1:8080:8080
 Network=proxy-net.network
 Volume=traefik-config.volume:/etc/traefik:ro
 Volume=__PODMAN_SOCKET__:/var/run/docker.sock:ro
-Exec=--providers.docker --providers.docker.exposedbydefault=false --entrypoints.web.address=:80 --entrypoints.websecure.address=:443 --api.dashboard=true --api.insecure=true
+Exec=--ping=true --providers.docker --providers.docker.exposedbydefault=false --entrypoints.web.address=:80 --entrypoints.websecure.address=:443 --api.dashboard=true --api.insecure=true
+HealthCmd=traefik healthcheck --ping
+HealthStartPeriod=10s
+HealthInterval=10s
+HealthRetries=3
+HealthTimeout=5s
 
 [Service]
 Restart=on-failure

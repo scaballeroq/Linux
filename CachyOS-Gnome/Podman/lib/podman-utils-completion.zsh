@@ -25,6 +25,8 @@ _podman_utils() {
         'start:Inicia todos los contenedores del proyecto vía systemd'
         'stop:Detiene el proyecto y sus contenedores'
         'restart:Reinicia el proyecto'
+        'enable:Habilita el autoinicio del proyecto al iniciar sesión'
+        'disable:Deshabilita el autoinicio del proyecto'
         'logs:Muestra los logs en vivo vía journalctl'
         'status:Muestra el estado detallado de contenedores y servicios'
         'destroy:Elimina por completo el proyecto (archivos, contenedores, volúmenes)'
@@ -32,8 +34,11 @@ _podman_utils() {
         'unlink:Desenlaza los archivos Quadlet de systemd'
         'install-global:Instala un servicio compartido en systemd user'
         'uninstall-global:Desinstala un servicio compartido'
+        'global-status:Muestra el estado de los servicios globales compartidos'
         'list:Lista todos los proyectos creados y su estado'
         'list-templates:Muestra las plantillas de proyectos disponibles'
+        'update:Actualiza contenedores Quadlet con AutoUpdate=registry'
+        'prune:Limpia contenedores detenidos, redes e imágenes sin uso'
         'doctor:Ejecuta diagnóstico de Podman y Quadlets'
         'help:Muestra mensaje de ayuda'
     )
@@ -63,7 +68,7 @@ _podman_utils() {
                         _message 'Nombre del nuevo proyecto'
                     fi
                     ;;
-                start|stop|restart|status|destroy|link|unlink)
+                start|stop|restart|enable|disable|status|destroy|link|unlink)
                     local -a projects
                     if [ -n "$repo_dir" ] && [ -d "$repo_dir/projects" ]; then
                         projects=($(find "$repo_dir/projects" -mindepth 1 -maxdepth 1 -type d ! -name ".*" -printf "%f\n" 2>/dev/null))

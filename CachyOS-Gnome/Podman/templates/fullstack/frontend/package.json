@@ -2,8 +2,9 @@
   "name": "__PROJECT__-frontend",
   "private": true,
   "version": "0.1.0",
+  "type": "module",
   "scripts": {
-    "dev": "echo 'Servidor de desarrollo activo'",
+    "dev": "node --watch server.mjs",
     "build": "echo 'Build ok'"
   }
 }

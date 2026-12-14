@@ -27,6 +27,15 @@ log_ok()    { echo -e "${GREEN}[OK]${NC}   $1"; }
 log_error() { echo -e "${RED}[ERR]${NC}  $1"; }
 log_step()  { echo -e "${BLUE}>>${NC}    $1"; }
 
+validate_project_name() {
+    local project="${1:-}"
+    if [[ ! "$project" =~ ^[a-z0-9][a-z0-9-]*$ ]]; then
+        log_error "Nombre de proyecto inválido: '$project'."
+        echo "  Usa únicamente minúsculas, números y guiones (ej: mi-api, app-v2)."
+        exit 1
+    fi
+}
+
 # =============================================================================
 # CREATE
 # =============================================================================
@@ -41,6 +50,8 @@ cmd_create() {
         ls -1 "$TEMPLATES_DIR" 2>/dev/null | sed 's/^/  • /' || echo "  (ninguno)"
         exit 1
     fi
+
+    validate_project_name "$project"
 
     local template_dir="$TEMPLATES_DIR/$template"
     if [ ! -d "$template_dir" ]; then
@@ -64,23 +75,23 @@ cmd_create() {
     project_upper=$(echo "$project" | tr '[:lower:]-' '[:upper:]_')
     local socket_path="/run/user/$(id -u)/podman/podman.sock"
 
-    cp -r "$template_dir"/* "$project_dir"/
-    if [ -f "$template_dir/.env.example" ]; then
-        cp "$template_dir/.env.example" "$project_dir/.env"
+    cp -a "$template_dir"/. "$project_dir"/
+    if [ -f "$project_dir/.env.example" ]; then
+        cp "$project_dir/.env.example" "$project_dir/.env"
     fi
 
     # Reemplazar placeholders en todos los archivos del proyecto (código, configs, quadlets)
-    find "$project_dir" -type f | while read -r file; do
+    while IFS= read -r -d '' file; do
         sed -i "s/__PROJECT__/$project/g" "$file"
         sed -i "s/__PROJECT_UPPER__/$project_upper/g" "$file"
         sed -i "s|__PROJECT_DIR__|$project_dir|g" "$file"
         sed -i "s|__PODMAN_SOCKET__|$socket_path|g" "$file"
-    done
+    done < <(find "$project_dir" -type f -print0)
 
     # Renombrar archivos con placeholder
-    find "$project_dir" -depth -name "*__PROJECT__*" | while read -r file; do
-        mv "$file" "$(echo "$file" | sed "s/__PROJECT__/$project/g")"
-    done
+    while IFS= read -r -d '' file; do
+        mv "$file" "${file//__PROJECT__/$project}"
+    done < <(find "$project_dir" -depth -name "*__PROJECT__*" -print0)
 
     # Asegurar que los archivos .container lleven el prefijo del proyecto
     for file in "$project_dir"/*.container; do
@@ -142,9 +153,7 @@ cmd_stop() {
     [ -z "$project" ] && { log_error "Uso: podman-utils stop <proyecto>"; exit 1; }
 
     log_step "Deteniendo proyecto '$project'..."
-    if systemctl --user list-units --all | grep -q "${project}.target"; then
-        systemctl --user stop "${project}.target" 2>/dev/null || true
-    fi
+    systemctl --user stop "${project}.target" 2>/dev/null || true
 
     for c in "$PROJECTS_DIR/$project"/*.container; do
         [ -f "$c" ] || continue
@@ -152,6 +161,7 @@ cmd_stop() {
         base="$(basename "$c" .container)"
         systemctl --user stop "${base}.service" 2>/dev/null || true
     done
+    systemctl --user stop "${project}-network.service" 2>/dev/null || true
 
     log_ok "Proyecto '$project' detenido."
 }
@@ -163,6 +173,25 @@ cmd_restart() {
     cmd_stop "$project"
     sleep 1
     cmd_start "$project"
+}
+
+cmd_enable() {
+    local project="${1:-}"
+    [ -z "$project" ] && { log_error "Uso: podman-utils enable <proyecto>"; exit 1; }
+    [ ! -d "$PROJECTS_DIR/$project" ] && { log_error "El proyecto '$project' no existe."; exit 1; }
+
+    link_project_to_systemd "$project"
+    systemctl --user daemon-reload
+    systemctl --user enable "${project}.target"
+    log_ok "Autoinicio habilitado para '$project' (${project}.target en default.target)."
+}
+
+cmd_disable() {
+    local project="${1:-}"
+    [ -z "$project" ] && { log_error "Uso: podman-utils disable <proyecto>"; exit 1; }
+
+    systemctl --user disable "${project}.target" 2>/dev/null || true
+    log_ok "Autoinicio deshabilitado para '$project'."
 }
 
 # =============================================================================
@@ -180,7 +209,7 @@ cmd_logs() {
             journalctl --user -u "${project}-${service}.service" -f --no-pager
         fi
     else
-        journalctl --user -u "${project}*.service" -f --no-pager
+        journalctl --user -u "${project}-*.service" -f --no-pager
     fi
 }
 
@@ -197,19 +226,27 @@ cmd_status() {
     echo -e "${CYAN}=================================================================${NC}"
     echo ""
     echo "• Unidades Systemd asociadas:"
-    systemctl --user list-units "${project}*" --no-pager 2>/dev/null || echo "  (Ninguna unidad activa)"
+    systemctl --user list-units "${project}.target" "${project}-*" --all --no-pager 2>/dev/null || echo "  (Ninguna unidad registrada)"
     echo ""
-    echo "• Contenedores Podman asociados:"
-    podman ps --filter "name=$project" --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}" 2>/dev/null || echo "  (Sin contenedores)"
+    echo "• Contenedores Podman asociados (activos y detenidos):"
+    podman ps -a --filter "name=^/?${project}-" --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}" 2>/dev/null || echo "  (Sin contenedores)"
     echo ""
 }
 
 # =============================================================================
 # DESTROY
 # =============================================================================
+remove_project_symlinks() {
+    local project="$1"
+    rm -f "$SYSTEMD_DIR/${project}.network" "$SYSTEMD_DIR/${project}.volume" "$SYSTEMD_DIR/${project}.container" 2>/dev/null || true
+    rm -f "$SYSTEMD_DIR/${project}-"*.container "$SYSTEMD_DIR/${project}-"*.network "$SYSTEMD_DIR/${project}-"*.volume 2>/dev/null || true
+    rm -f "$SYSTEMD_USER_DIR/${project}.target" 2>/dev/null || true
+}
+
 cmd_destroy() {
     local project="${1:-}"
     [ -z "$project" ] && { log_error "Uso: podman-utils destroy <proyecto>"; exit 1; }
+    validate_project_name "$project"
 
     local project_dir="$PROJECTS_DIR/$project"
     if [ ! -d "$project_dir" ]; then
@@ -218,28 +255,26 @@ cmd_destroy() {
     fi
 
     log_step "Deteniendo servicios asociados a '$project'..."
+    systemctl --user disable "${project}.target" 2>/dev/null || true
     cmd_stop "$project" 2>/dev/null || true
 
     log_step "Eliminando symlinks de systemd en ~/.config/containers/systemd/ y ~/.config/systemd/user/..."
-    rm -f "$SYSTEMD_DIR/${project}"* 2>/dev/null || true
-    rm -f "$SYSTEMD_USER_DIR/${project}"*.target 2>/dev/null || true
+    remove_project_symlinks "$project"
 
-    log_step "Eliminando contenedores de Podman..."
-    local c_ids
-    c_ids=$(podman ps -a --filter "name=$project" --format "{{.ID}}" 2>/dev/null || true)
-    if [ -n "$c_ids" ]; then
-        echo "$c_ids" | xargs -r podman rm -f 2>/dev/null || true
-    fi
+    log_step "Eliminando contenedores de Podman del proyecto '$project'..."
+    local cname
+    while IFS= read -r cname; do
+        [ -n "$cname" ] && podman rm -f "$cname" 2>/dev/null || true
+    done < <(podman ps -a --format '{{.Names}}' 2>/dev/null | grep -E "^${project}-" || true)
 
-    log_step "Eliminando volúmenes del proyecto..."
-    local v_ids
-    v_ids=$(podman volume ls --filter "name=$project" --format "{{.Name}}" 2>/dev/null || true)
-    if [ -n "$v_ids" ]; then
-        echo "$v_ids" | xargs -r podman volume rm 2>/dev/null || true
-    fi
+    log_step "Eliminando volúmenes dedicados del proyecto '$project'..."
+    local vname
+    while IFS= read -r vname; do
+        [ -n "$vname" ] && podman volume rm "$vname" 2>/dev/null || true
+    done < <(podman volume ls --format '{{.Name}}' 2>/dev/null | grep -E "^(systemd-)?${project}(-[a-z0-9_-]+)?$" | grep -E "^(systemd-)?${project}(-pg-data|-redis-data|-pip-cache|-data|$)" || true)
 
     log_step "Eliminando red del proyecto..."
-    podman network rm "${project}-net" "$project" 2>/dev/null || true
+    podman network rm "${project}-net" "systemd-${project}" "$project" 2>/dev/null || true
 
     log_step "Eliminando directorio del proyecto en $project_dir..."
     rm -rf "$project_dir"
@@ -292,8 +327,8 @@ cmd_unlink() {
     local project="${1:-}"
     [ -z "$project" ] && { log_error "Uso: podman-utils unlink <proyecto>"; exit 1; }
 
-    rm -f "$SYSTEMD_DIR/${project}"* 2>/dev/null || true
-    rm -f "$SYSTEMD_USER_DIR/${project}"*.target 2>/dev/null || true
+    systemctl --user disable "${project}.target" 2>/dev/null || true
+    remove_project_symlinks "$project"
     systemctl --user daemon-reload
     log_ok "Proyecto '$project' desenlazado de systemd."
 }
@@ -374,22 +409,60 @@ cmd_uninstall_global() {
 
     if [ "$service" = "all" ]; then
         log_step "Desinstalando todos los servicios compartidos..."
-        for file in "$SYSTEMD_GLOBAL"/*; do
+        for file in "$SYSTEMD_GLOBAL"/*.container; do
             [ -f "$file" ] || continue
-            local bname
-            bname="$(basename "$file" .container)"
-            systemctl --user stop "${bname}.service" 2>/dev/null || true
+            systemctl --user stop "$(basename "$file" .container).service" 2>/dev/null || true
         done
-        rm -rf "${SYSTEMD_GLOBAL:?}"/*
+        for file in "$SYSTEMD_GLOBAL"/*.volume; do
+            [ -f "$file" ] || continue
+            systemctl --user stop "$(basename "$file" .volume)-volume.service" 2>/dev/null || true
+        done
+        for file in "$SYSTEMD_GLOBAL"/*.network; do
+            [ -f "$file" ] || continue
+            systemctl --user stop "$(basename "$file" .network)-network.service" 2>/dev/null || true
+        done
+        find "$SYSTEMD_GLOBAL" -mindepth 1 -maxdepth 1 -exec rm -rf {} + 2>/dev/null || true
         systemctl --user daemon-reload
         log_ok "Todos los servicios globales han sido desinstalados."
         return 0
     fi
 
     systemctl --user stop "${service}.service" 2>/dev/null || true
-    rm -f "$SYSTEMD_GLOBAL/${service}"* 2>/dev/null || true
+    for vol in "$SYSTEMD_GLOBAL/${service}"*.volume; do
+        [ -f "$vol" ] || continue
+        systemctl --user stop "$(basename "$vol" .volume)-volume.service" 2>/dev/null || true
+    done
+    rm -f "$SYSTEMD_GLOBAL/${service}.container" "$SYSTEMD_GLOBAL/${service}-"*.volume "$SYSTEMD_GLOBAL/${service}-"*.network 2>/dev/null || true
+    if [ "$service" = "traefik" ]; then
+        systemctl --user stop "traefik-config-volume.service" "proxy-net-network.service" 2>/dev/null || true
+        rm -f "$SYSTEMD_GLOBAL/traefik-config.volume" "$SYSTEMD_GLOBAL/proxy-net.network" 2>/dev/null || true
+    fi
     systemctl --user daemon-reload
     log_ok "Servicio global '$service' desinstalado."
+}
+
+cmd_global_status() {
+    echo "================================================================="
+    echo "🌐 SERVICIOS GLOBALES COMPARTIDOS (~/.config/containers/systemd/global)"
+    echo "================================================================="
+    if [ ! -d "$SYSTEMD_GLOBAL" ] || [ -z "$(find "$SYSTEMD_GLOBAL" -maxdepth 1 -name '*.container' 2>/dev/null)" ]; then
+        echo "  (Ningún servicio global instalado. Usa: podman-utils install-global <servicio|all>)"
+        echo "  Disponibles en repositorio:"
+        for f in "$SERVICES_SHARED"/*.container; do
+            [ -f "$f" ] && echo "    • $(basename "$f" .container)"
+        done
+        echo "================================================================="
+        return 0
+    fi
+
+    for file in "$SYSTEMD_GLOBAL"/*.container; do
+        [ -f "$file" ] || continue
+        local sname unit_state
+        sname="$(basename "$file" .container)"
+        unit_state=$(systemctl --user is-active "${sname}.service" 2>/dev/null || true)
+        printf "  • ${CYAN}%-22s${NC} systemd: %-12s\n" "$sname" "[${unit_state:-inactivo}]"
+    done
+    echo "================================================================="
 }
 
 # =============================================================================
@@ -418,7 +491,7 @@ cmd_list() {
         fi
 
         local containers
-        containers=$(podman ps --filter "name=$name" --format "{{.Names}}" 2>/dev/null | tr '\n' ', ' | sed 's/,$//')
+        containers=$(podman ps --filter "name=^/?${name}-" --format "{{.Names}}" 2>/dev/null | tr '\n' ',' | sed 's/,$//' | sed 's/,/, /g')
 
         printf "  • ${GREEN}%-20s${NC} %-10s %s\n" "$name" "[$status]" "${containers:-sin contenedores corriendo}"
     done
@@ -497,9 +570,18 @@ cmd_doctor() {
         log_info "DOCKER_HOST: No exportado en el shell actual (Carga con: $reload_hint)"
     fi
 
-    # 6. Generador Quadlet
-    if [ -f /usr/lib/systemd/user-generators/podman-user-generator ]; then
+    # 6. Generador y Sintaxis Quadlet
+    if [ -e /usr/lib/systemd/user-generators/podman-user-generator ]; then
         log_ok "Generador Quadlet: Integrado (/usr/lib/systemd/user-generators/podman-user-generator)"
+        if [ -x /usr/lib/podman/quadlet ]; then
+            local dry_out dry_rc=0
+            dry_out=$(/usr/lib/podman/quadlet -user -dryrun 2>&1) || dry_rc=$?
+            if [ "$dry_rc" -ne 0 ] || echo "$dry_out" | grep -qiE "(error|invalid|unknown key)"; then
+                log_error "Validación Quadlet (dry-run): Se detectaron errores en ~/.config/containers/systemd/"
+            else
+                log_ok "Validación Quadlet (dry-run): Sintaxis correcta"
+            fi
+        fi
     else
         log_error "Generador Quadlet no encontrado en /usr/lib/systemd/user-generators/podman-user-generator."
     fi
@@ -510,17 +592,46 @@ cmd_doctor() {
     elif command -v firewall-cmd &>/dev/null && timeout 2 firewall-cmd --zone=trusted --list-interfaces 2>/dev/null | grep -qw "podman+"; then
         log_ok "Firewalld: Interfaz podman+ autorizada en la zona trusted"
     else
-        log_info "Firewalld: Interfaz podman+ pendiente de agregar a la zona trusted"
+        log_info "Firewalld: Interfaz podman+ pendiente de agregar a la zona trusted (ejecuta ./Setup/seguridad.sh)"
     fi
 
-    # 8. Backend y Almacenamiento
-    local net_backend
+    # 8. Puertos sin privilegios (<1024 para Traefik 80/443)
+    local port_start
+    port_start=$(sysctl -n net.ipv4.ip_unprivileged_port_start 2>/dev/null || echo "1024")
+    if [ "$port_start" -le 80 ]; then
+        log_ok "Puertos Rootless: net.ipv4.ip_unprivileged_port_start=$port_start (80/443 habilitados para Traefik)"
+    else
+        log_info "Puertos Rootless: net.ipv4.ip_unprivileged_port_start=$port_start (Traefik 80/443 requiere <=80 via ./Setup/seguridad.sh)"
+    fi
+
+    # 9. Runtime OCI, Red Rootless y Almacenamiento Btrfs
+    local oci_runtime net_backend rootless_net store_driver backing_fs
+    oci_runtime=$(podman info --format '{{.Host.OCIRuntime.Name}}' 2>/dev/null || echo 'crun')
     net_backend=$(podman info --format '{{.Host.NetworkBackend}}' 2>/dev/null || echo 'netavark')
-    local store_driver
+    rootless_net=$(podman info --format '{{.Host.RootlessNetworkCmd}}' 2>/dev/null || echo 'pasta')
     store_driver=$(podman info --format '{{.Store.GraphDriverName}}' 2>/dev/null || echo 'overlay')
-    log_ok "Motor: Red ($net_backend) | Almacenamiento ($store_driver)"
+    backing_fs=$(podman info --format '{{index .Store.GraphStatus "Backing Filesystem"}}' 2>/dev/null || echo 'btrfs')
+    log_ok "Motor: Runtime ($oci_runtime) | Red ($net_backend/$rootless_net) | Storage ($store_driver sobre $backing_fs)"
 
     echo "================================================================="
+}
+
+# =============================================================================
+# MAINTENANCE (UPDATE / PRUNE)
+# =============================================================================
+cmd_update() {
+    log_step "Comprobando actualizaciones de imágenes para Quadlets con AutoUpdate=registry..."
+    podman auto-update
+    log_ok "Proceso podman auto-update finalizado."
+}
+
+cmd_prune() {
+    log_step "Limpiando contenedores detenidos, redes huérfanas e imágenes colgantes (dangling)..."
+    podman container prune -f
+    podman image prune -f
+    podman network prune -f
+    log_ok "Limpieza segura completada (los volúmenes de datos se han conservado intactos)."
+    podman system df 2>/dev/null || true
 }
 
 # =============================================================================
@@ -538,6 +649,8 @@ Proyectos:
   start <nombre>               Inicia todos los contenedores del proyecto vía systemd
   stop <nombre>                Detiene el proyecto y sus contenedores
   restart <nombre>             Reinicia el proyecto
+  enable <nombre>              Habilita el autoinicio del proyecto al iniciar sesión
+  disable <nombre>             Deshabilita el autoinicio del proyecto
   logs <nombre> [servicio]     Muestra los logs en vivo vía journalctl
   status <nombre>              Muestra el estado detallado de contenedores y servicios
   destroy <nombre>             Elimina por completo el proyecto (archivos, contenedores, volúmenes)
@@ -547,10 +660,13 @@ Proyectos:
 Servicios Globales:
   install-global <servicio>    Instala un servicio compartido (postgres-global, redis-global, traefik, keycloak, all)
   uninstall-global <servicio>  Desinstala un servicio compartido (o 'all' para todos)
+  global-status                Muestra el estado de los servicios globales compartidos
 
-Diagnóstico e Información:
+Mantenimiento y Diagnóstico:
   list                         Lista todos los proyectos creados y su estado
   list-templates               Muestra las plantillas disponibles
+  update                       Actualiza contenedores Quadlet con AutoUpdate=registry
+  prune                        Limpia contenedores detenidos, redes e imágenes sin uso (conserva volúmenes)
   doctor                       Ejecuta un diagnóstico completo del entorno Podman y Quadlets
   help                         Muestra este mensaje de ayuda
 EOF
@@ -564,6 +680,8 @@ case "${1:-}" in
     start)            shift; cmd_start "$@" ;;
     stop)             shift; cmd_stop "$@" ;;
     restart)          shift; cmd_restart "$@" ;;
+    enable)           shift; cmd_enable "$@" ;;
+    disable)          shift; cmd_disable "$@" ;;
     logs)             shift; cmd_logs "$@" ;;
     status)           shift; cmd_status "$@" ;;
     destroy)          shift; cmd_destroy "$@" ;;
@@ -571,8 +689,11 @@ case "${1:-}" in
     unlink)           shift; cmd_unlink "$@" ;;
     install-global)   shift; cmd_install_global "$@" ;;
     uninstall-global) shift; cmd_uninstall_global "$@" ;;
+    global-status)    cmd_global_status ;;
     list|ps)          cmd_list ;;
     list-templates)   cmd_list_templates ;;
+    update)           cmd_update ;;
+    prune|clean)      cmd_prune ;;
     doctor|check)     cmd_doctor ;;
     help|--help|-h)   usage ;;
     *)                usage; exit 1 ;;

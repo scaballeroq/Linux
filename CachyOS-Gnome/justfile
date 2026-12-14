@@ -350,6 +350,10 @@ podman-status:
     ./Podman/install/podman-install.sh --status
     ./Podman/install/quadlets-setup.sh --status
 
+# Diagnóstico integral de Podman Rootless, crun/pasta, Firewalld y Quadlets
+podman-doctor:
+    ./Podman/lib/podman-utils.sh doctor
+
 # Instala y optimiza KVM/QEMU, Libvirt modular y virt-manager
 virtualization:
     ./Virtualizacion/virtualization.sh

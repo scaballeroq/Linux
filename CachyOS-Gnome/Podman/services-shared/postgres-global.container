@@ -6,11 +6,17 @@ After=network-online.target
 [Container]
 ContainerName=postgres-global
 Image=docker.io/library/postgres:17-alpine
+AutoUpdate=registry
 Environment=POSTGRES_USER=postgres
 Environment=POSTGRES_PASSWORD=postgres
 Environment=POSTGRES_DB=postgres
 Volume=postgres-global-data.volume:/var/lib/postgresql/data:Z
-PublishPort=5432:5432
+PublishPort=127.0.0.1:5432:5432
+HealthCmd=pg_isready -U postgres -d postgres
+HealthStartPeriod=10s
+HealthInterval=10s
+HealthRetries=5
+HealthTimeout=5s
 
 [Service]
 Restart=on-failure

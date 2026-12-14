@@ -67,7 +67,7 @@ show_status() {
     fi
     echo ""
     echo "📋 Archivos Quadlets de proyectos (~/.config/containers/systemd/):"
-    if [ -d "$HOME/.config/containers/systemd" ] && [ -n "$(find "$HOME/.config/containers/systemd" -maxdepth 1 -type f -o -type l 2>/dev/null)" ]; then
+    if [ -d "$HOME/.config/containers/systemd" ] && [ -n "$(find "$HOME/.config/containers/systemd" -maxdepth 1 \( -type f -o -type l \) 2>/dev/null)" ]; then
         find "$HOME/.config/containers/systemd" -maxdepth 1 \( -type f -o -type l \) -exec ls -la {} + 2>/dev/null
     else
         echo "  (Sin archivos en el directorio raíz de Quadlets)"
@@ -82,12 +82,14 @@ show_status() {
     echo ""
     echo "🩺 Validación de sintaxis Quadlet (dry-run):"
     if [ -x "/usr/lib/podman/quadlet" ]; then
-        local dry_output
-        dry_output=$(/usr/lib/podman/quadlet -user -dryrun 2>&1 || true)
-        if echo "$dry_output" | grep -qi "error"; then
+        local dry_output dry_rc=0
+        dry_output=$(/usr/lib/podman/quadlet -user -dryrun 2>&1) || dry_rc=$?
+        if [ "$dry_rc" -ne 0 ] || echo "$dry_output" | grep -qiE "(error|invalid|unknown key|failed)"; then
             echo -e "${RED}$dry_output${NC}"
+        elif echo "$dry_output" | grep -qi "warn"; then
+            echo -e "${YELLOW}$dry_output${NC}"
         else
-            echo "  [OK] Sintaxis de Quadlets válida (sin errores de generación detectados)."
+            echo "  [OK] Sintaxis de Quadlets válida (sin errores ni advertencias de generación)."
         fi
     fi
     echo ""
@@ -161,8 +163,20 @@ clean_global_services() {
             sname="$(basename "$f" .container)"
             systemctl --user stop "${sname}.service" 2>/dev/null || true
         done
-        rm -rf "${systemd_global:?}"/*
-        systemctl --user daemon-reload
+        for f in "$systemd_global"/*.volume; do
+            [ -f "$f" ] || continue
+            local vname
+            vname="$(basename "$f" .volume)"
+            systemctl --user stop "${vname}-volume.service" 2>/dev/null || true
+        done
+        for f in "$systemd_global"/*.network; do
+            [ -f "$f" ] || continue
+            local nname
+            nname="$(basename "$f" .network)"
+            systemctl --user stop "${nname}-network.service" 2>/dev/null || true
+        done
+        find "$systemd_global" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+        systemctl --user daemon-reload 2>/dev/null || true
         log_ok "Servicios compartidos detenidos y eliminados de systemd user."
     fi
 }

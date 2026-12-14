@@ -7,12 +7,16 @@ Image=docker.io/library/postgres:17-alpine
 EnvironmentFile=__PROJECT_DIR__/.env
 Network=__PROJECT__.network
 Volume=__PROJECT__-pg-data:/var/lib/postgresql/data
-PublishPort=5432:5432
+PublishPort=127.0.0.1:5432:5432
 HealthCmd=pg_isready -U $${POSTGRES_USER:-postgres} -d $${POSTGRES_DB:-__PROJECT__}
 HealthStartPeriod=10s
 HealthInterval=5s
 HealthRetries=5
 HealthTimeout=5s
+
+[Service]
+Restart=on-failure
+RestartSec=5
 
 [Install]
 WantedBy=__PROJECT__.target

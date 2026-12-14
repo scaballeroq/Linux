@@ -1,24 +1,34 @@
 [Unit]
 Description=Keycloak Identity Management
 Requires=network-online.target
-After=network-online.target
+After=network-online.target postgres-global.service
 
 [Container]
 ContainerName=keycloak
 Image=quay.io/keycloak/keycloak:26
+AutoUpdate=registry
+Environment=KC_BOOTSTRAP_ADMIN_USERNAME=admin
+Environment=KC_BOOTSTRAP_ADMIN_PASSWORD=admin
 Environment=KEYCLOAK_ADMIN=admin
 Environment=KEYCLOAK_ADMIN_PASSWORD=admin
+Environment=KC_HEALTH_ENABLED=true
 Environment=KC_DB=postgres
 Environment=KC_DB_URL=jdbc:postgresql://host.containers.internal:5432/keycloak
 Environment=KC_DB_USERNAME=postgres
 Environment=KC_DB_PASSWORD=postgres
 Environment=KC_HOSTNAME=localhost
-PublishPort=8083:8080
+PublishPort=127.0.0.1:8083:8080
 Exec=start-dev
+HealthCmd=bash -c 'exec 3<>/dev/tcp/127.0.0.1/9000 && printf "GET /health/ready HTTP/1.0\r\nHost: localhost\r\n\r\n" >&3 && grep -q "UP" <&3'
+HealthStartPeriod=60s
+HealthInterval=15s
+HealthRetries=10
+HealthTimeout=5s
 
 [Service]
 Restart=on-failure
 RestartSec=10
+TimeoutStartSec=180
 
 [Install]
 WantedBy=default.target

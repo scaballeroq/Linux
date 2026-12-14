@@ -6,8 +6,15 @@ After=network-online.target
 [Container]
 ContainerName=redis-global
 Image=docker.io/library/redis:7-alpine
+AutoUpdate=registry
 Volume=redis-global-data.volume:/data:Z
-PublishPort=6379:6379
+PublishPort=127.0.0.1:6379:6379
+Exec=redis-server --appendonly yes
+HealthCmd=redis-cli ping
+HealthStartPeriod=5s
+HealthInterval=10s
+HealthRetries=3
+HealthTimeout=3s
 
 [Service]
 Restart=on-failure

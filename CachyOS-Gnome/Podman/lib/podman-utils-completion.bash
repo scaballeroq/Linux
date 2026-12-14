@@ -6,7 +6,7 @@ _podman_utils_completions() {
     local cur prev words cword
     _init_completion || return
 
-    local commands="create start stop restart logs status destroy link unlink install-global uninstall-global list list-templates doctor help"
+    local commands="create start stop restart enable disable logs status destroy link unlink install-global uninstall-global global-status list list-templates update prune doctor help"
 
     local script_target
     script_target=$(command -v podman-utils 2>/dev/null)
@@ -31,7 +31,7 @@ _podman_utils_completions() {
                 COMPREPLY=($(compgen -W "$templates" -- "$cur"))
             fi
             ;;
-        start|stop|restart|status|destroy|link|unlink)
+        start|stop|restart|enable|disable|status|destroy|link|unlink)
             if [ "$cword" -eq 2 ] && [ -n "$repo_dir" ] && [ -d "$repo_dir/projects" ]; then
                 local projects
                 projects=$(find "$repo_dir/projects" -mindepth 1 -maxdepth 1 -type d ! -name ".*" -printf "%f\n" 2>/dev/null)

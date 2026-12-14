@@ -1,66 +1,29 @@
 #!/bin/bash
 # podman-prometheus.sh - Prometheus Standalone en Podman Rootless
+# Nota: Usa el puerto local 9091 por defecto para evitar colisión con Cockpit (9090/tcp) en CachyOS Workstation.
 
 set -euo pipefail
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 CONTAINER_NAME="prometheus-dev"
-NETWORK_NAME="cachy-net"
-PORT="9090:9090"
-IMAGE="docker.io/prom/prometheus:latest"
+IMAGE="${PROMETHEUS_IMAGE:-docker.io/prom/prometheus:latest}"
+HOST_PORT="${PROMETHEUS_PORT:-9091}"
 VOLUME_NAME="cachy-prom-data"
 
-ensure_network() {
-    if ! podman network exists "$NETWORK_NAME" 2>/dev/null; then
-        podman network create "$NETWORK_NAME" >/dev/null
-    fi
-}
-
-show_status() {
-    echo "================================================================="
-    echo "📊 ESTADO DE $CONTAINER_NAME"
-    echo "================================================================="
-    if podman container exists "$CONTAINER_NAME" 2>/dev/null; then
-        podman ps -a --filter "name=^/${CONTAINER_NAME}$" --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}"
-    else
-        echo "Contenedor '$CONTAINER_NAME' no existe."
-    fi
-    echo "================================================================="
-}
-
-stop_container() {
-    echo "🛑 Deteniendo $CONTAINER_NAME..."
-    podman stop "$CONTAINER_NAME" 2>/dev/null || true
-    podman rm "$CONTAINER_NAME" 2>/dev/null || true
-    echo "✅ $CONTAINER_NAME detenido y removido."
-}
-
-show_logs() {
-    podman logs -f "$CONTAINER_NAME"
-}
+# shellcheck source=_common.sh
+source "$SCRIPT_DIR/_common.sh"
 
 start_container() {
     ensure_network
+    check_port_free "$HOST_PORT"
     echo "ℹ️ Iniciando Prometheus..."
     podman run -d --replace \
         --name "$CONTAINER_NAME" \
         --network "$NETWORK_NAME" \
         -v "$VOLUME_NAME:/prometheus:Z" \
-        -p "$PORT" \
+        -p "${BIND_ADDR}:${HOST_PORT}:9090" \
         "$IMAGE"
-    echo "✅ Prometheus iniciado en http://localhost:9090 (volumen: $VOLUME_NAME)"
+    echo "✅ Prometheus iniciado en http://${BIND_ADDR}:${HOST_PORT} (puerto 9091 evita conflicto con Cockpit 9090; volumen: $VOLUME_NAME)"
 }
 
-case "${1:-}" in
-    --status|-s|status) show_status ;;
-    --stop|stop)        stop_container ;;
-    --logs|-l|logs)     show_logs ;;
-    --help|-h|help)
-        echo "Uso: $0 [--status | --stop | --logs | --help]"
-        ;;
-    "") start_container ;;
-    *)
-        echo "Opción no reconocida: $1"
-        echo "Uso: $0 [--status | --stop | --logs | --help]"
-        exit 1
-        ;;
-esac
+dispatch_standalone_cli "${1:-}"

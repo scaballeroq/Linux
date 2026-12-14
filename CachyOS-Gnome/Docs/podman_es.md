@@ -42,16 +42,16 @@ Podman/
 Instala Podman, complementos de orquestación y configura el entorno rootless:
 
 ```bash
-just podman-setup
+just podman
 # o ./Podman/install/podman-install.sh
 ```
 
 El script automatiza:
-1. **Paquetes**: `podman`, `podman-compose`, `podman-docker`, `passt` (pila de red de alto rendimiento para CachyOS) y `fuse-overlayfs`.
-2. **Persistencia (Linger)**: `loginctl enable-linger $USER` (permite que los contenedores sigan ejecutándose tras cerrar sesión).
-3. **Socket de Usuario**: Activa `systemctl --user enable --now podman.socket` para emular la API de Docker.
-4. **Integración con IDEs**: Registra `DOCKER_HOST="unix:///run/user/$UID/podman/podman.sock"` en `~/.config/environment.d/10-podman.conf` para compatibilidad transparente con VS Code, JetBrains y DevContainers en GNOME.
-5. **CLI Global**: Crea el enlace simbólico `~/.local/bin/podman-utils`.
+1. **Paquetes OCI Nativos**: `podman`, `crun`, `netavark`, `aardvark-dns`, `catatonit`, `passt` (pila de red `pasta` zero-copy), `podman-compose`, `podman-docker`, `buildah` y `skopeo` (usando `overlay` nativo del kernel sobre Btrfs sin sobrecarga FUSE).
+2. **Motor Optimizado (`containers.conf`)**: `runtime = "crun"`, `default_rootless_network_cmd = "pasta"`, `log_driver = "journald"`, `tz = "local"` e `image_parallel_copies = 8` con compresión `zstd` para el Ryzen 7 7730U + NVMe.
+3. **Persistencia y Auto-Update**: `loginctl enable-linger $USER` y `podman-auto-update.timer` activo en systemd de usuario.
+4. **Socket de Usuario e IDEs**: Activa `podman.socket` y propaga `DOCKER_HOST="unix:///run/user/$UID/podman/podman.sock"` tanto en `~/.config/environment.d/10-podman.conf` como en caliente vía D-Bus para VS Code, JetBrains, DevContainers y Antigravity en GNOME Wayland.
+5. **CLI Global**: Crea el enlace simbólico `~/.local/bin/podman-utils` con autocompletado para Zsh y Bash.
 
 ---
 
@@ -94,11 +94,16 @@ podman-utils logs mi-api
 # o de un servicio concreto:
 podman-utils logs mi-api backend
 
-# Reiniciar o detener:
+# Habilitar o deshabilitar autoinicio al iniciar sesión:
+podman-utils enable mi-api
+podman-utils disable mi-api
+
+# Reiniciar, detener o limpiar recursos sin uso:
 podman-utils restart mi-api
 podman-utils stop mi-api
+podman-utils prune
 
-# Eliminar proyecto y sus volúmenes asociados:
+# Eliminar proyecto y sus volúmenes asociados de forma aislada:
 podman-utils destroy mi-api
 ```
 

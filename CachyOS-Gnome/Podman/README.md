@@ -43,19 +43,20 @@ Podman viene preinstalado de forma nativa en **CachyOS**. El script de configura
 # Mediante script:
 ./install/podman-install.sh
 
-# O mediante just:
-just podman-setup
+# O mediante just (desde la raíz de CachyOS-Gnome):
+just podman
 ```
 
 Esto automatiza:
-- Instalación de complementos (`podman-compose`, `podman-docker`, `passt`, `netavark`, `fuse-overlayfs`).
-- Persistencia de contenedores (`loginctl enable-linger $USER`).
+- Instalación de complementos OCI (`podman`, `crun`, `netavark`, `aardvark-dns`, `catatonit`, `passt`, `podman-compose`, `podman-docker`, `buildah`, `skopeo`).
+- Optimización del motor en `~/.config/containers/containers.conf` (`runtime = "crun"`, `pasta` zero-copy rootless, `journald`, `tz = "local"`, `image_parallel_copies = 8` con compresión `zstd`).
+- Almacenamiento `overlay` nativo del kernel sobre Btrfs/NVMe sin sobrecarga de `fuse-overlayfs`.
+- Persistencia de contenedores (`loginctl enable-linger $USER`) y actualizaciones automáticas (`podman-auto-update.timer`).
 - Activación del socket de Podman en systemd user (`/run/user/$UID/podman/podman.sock`).
-- Inyección de `DOCKER_HOST` en `~/.config/environment.d/10-podman.conf` para IDEs (VS Code, JetBrains, DevContainers, Antigravity) en la sesión gráfica de GNOME.
-- Integración en shells: configuración modular en `~/.bashrc.d/podman.sh` (y `~/.zshrc.d/podman.zsh` si existe Zsh) y adición de `~/.local/bin` al `PATH`.
-- Autocompletado de comandos para Podman y `podman-utils` en Bash y Zsh (condicional).
-- Despliegue de la estructura de Quadlets (`~/.config/containers/systemd/`).
-- Creación del symlink global `~/.local/bin/podman-utils`.
+- Inyección de `DOCKER_HOST` en `~/.config/environment.d/10-podman.conf` y propagación inmediata por D-Bus en la sesión gráfica GNOME Wayland para IDEs (VS Code, JetBrains, DevContainers, Antigravity).
+- Integración modular en `~/.zshrc.d/` y `~/.bashrc.d/` junto con los atajos `pps`, `pexec`, `plogs` y `quadlet-*`.
+- Autocompletado completo para Podman y `podman-utils` en Zsh y Bash.
+- Despliegue de la estructura de Quadlets (`~/.config/containers/systemd/`) y enlace `~/.local/bin/podman-utils`.
 
 ### 2. Comprobar Diagnóstico
 
@@ -348,17 +349,32 @@ systemctl --user daemon-reload
 
 | Comando | Descripcion |
 |---------|-------------|
-| `create <template> <nombre>` | Crear proyecto desde plantilla |
+| `create <template> <nombre>` | Crear proyecto desde plantilla (`^[a-z0-9][a-z0-9-]*$`) |
 | `start <nombre>` | Iniciar proyecto |
 | `stop <nombre>` | Detener proyecto |
 | `restart <nombre>` | Reiniciar proyecto |
+| `enable <nombre>` | Habilitar autoinicio del proyecto al iniciar sesión |
+| `disable <nombre>` | Deshabilitar autoinicio del proyecto |
 | `logs <nombre> [servicio]` | Ver logs en tiempo real |
-| `status <nombre>` | Ver estado del proyecto |
-| `destroy <nombre>` | Eliminar proyecto (datos incluidos) |
+| `status <nombre>` | Ver estado detallado de servicios y contenedores |
+| `destroy <nombre>` | Eliminar proyecto, red y volúmenes dedicados de forma aislada |
 | `link <nombre>` | Enlazar proyecto a systemd |
 | `unlink <nombre>` | Desenlazar proyecto de systemd |
-| `install-global <servicio>` | Instalar servicio compartido |
+| `install-global <servicio>` | Instalar servicio compartido (`traefik`, `postgres-global`, `redis-global`, `keycloak`, `all`) |
 | `uninstall-global <servicio>` | Desinstalar servicio compartido |
+| `global-status` | Ver estado de los servicios globales compartidos |
 | `list` / `ps` | Listar proyectos y su estado |
 | `list-templates` | Listar plantillas disponibles |
-| `doctor` / `check` | Diagnóstico de salud de Podman, socket, linger y Quadlets |
+| `update` | Actualizar imágenes de Quadlets con `AutoUpdate=registry` |
+| `prune` / `clean` | Limpiar contenedores detenidos, redes e imágenes huérfanas (conserva volúmenes) |
+| `doctor` / `check` | Diagnóstico completo (Podman, `crun`, `pasta`, socket, linger, puertos `<1024`, Firewalld y dry-run de Quadlets) |
+
+---
+
+## Scripts Standalone (`scripts-standalone/`)
+
+Contenedores rápidos de desarrollo aislados en la red `cachy-net`, escuchando por defecto en `127.0.0.1` (configurable con `PODMAN_BIND_ADDR=0.0.0.0`) y con soporte unificado de `--status`, `--stop`, `--restart`, `--purge`, `--logs` y `--help`:
+
+- **Bases de datos y colas:** `podman-postgres.sh` (`:5432`), `podman-mysql.sh` (`:3306`, MySQL 8.4 LTS), `podman-redis.sh` (`:6379`), `podman-mongodb.sh` (`:27017`, Mongo 8), `podman-rabbitmq.sh` (`:5672` / UI `:15672`, RabbitMQ 4), `podman-minio.sh` (`:9000` / UI `:9001`).
+- **Observabilidad y gestión:** `podman-prometheus.sh` (`:9091`, sin colisión con Cockpit `:9090`), `podman-grafana.sh` (`:3000`), `podman-jaeger.sh` (UI `:16686`, OTLP `:4317`/`:4318`), `podman-dozzle.sh` (`:8888`), `podman-portainer.sh` (`:9443`), `podman-adminer.sh` (`:8081`).
+- **Web, Auth y Testing:** `podman-keycloak.sh` (`:8083`, Keycloak 26), `podman-mailhog.sh` (SMTP `:1025` / UI `:8025` con Mailpit), `podman-browserless.sh` (`:3003`, Chromium), `podman-nginx.sh` (`:8082`), `podman-wordpress.sh` (`:8085`), `podman-storybook.sh` (`:6006`).

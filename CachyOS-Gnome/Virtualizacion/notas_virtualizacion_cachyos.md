@@ -7,31 +7,35 @@ Este manual detalla la arquitectura, configuración y optimización de **KVM / Q
 
 ## 1. Automatización con `virtualization.sh`
 
-El repositorio incluye el script modular [`virtualization.sh`](file:///home/caballero/Proyectos/Linux/CachyOS/Virtualizacion/virtualization.sh):
+El repositorio incluye el script modular [`virtualization.sh`](file:///home/caballero/Proyectos/Linux/CachyOS-Gnome/Virtualizacion/virtualization.sh):
 
 ```bash
-# Diagnóstico rápido y exhaustivo del entorno (GNOME, KVM, Btrfs, Polkit, Firewalld, grupos)
+# Diagnóstico rápido y exhaustivo de solo lectura (sin sudo)
 ./Virtualizacion/virtualization.sh --status
 
-# Instalación y optimización completa para CachyOS con GNOME
+# Instalación y optimización completa para HP ProBook 455 G10 (CachyOS + GNOME Wayland)
 ./Virtualizacion/virtualization.sh
 
-# Instalación incluyendo también controladores VirtIO para Windows
-./Virtualizacion/virtualization.sh --with-windows
+# Aplicar únicamente configuraciones de kernel, Btrfs, Polkit, KSM y GNOME sin Pacman
+./Virtualizacion/virtualization.sh --no-install
+
+# Incluir consola web Cockpit Machines o controladores VirtIO para Windows
+./Virtualizacion/virtualization.sh --with-cockpit --with-windows
 ```
 
 ---
 
 ## 2. Aceleración del Kernel y Virtualización Anidada (Nested KVM)
 
-### Procesadores AMD Ryzen / Zen (como Ryzen 7 PRO 4750U):
+### Procesadores AMD Ryzen Zen 3 (HP ProBook 455 G10 — AMD Ryzen 7 7730U):
 En `/etc/modprobe.d/kvm_amd.conf`:
 ```ini
-options kvm_amd nested=1 avic=1 npt=1
+options kvm_amd nested=1 avic=1 npt=1 vgif=1
 ```
 - **`nested=1`**: Permite virtualización anidada (ejecutar Docker, Podman o KVM dentro de la máquina virtual).
-- **`avic=1`** (*Advanced Virtual Interrupt Controller*): Reduce significativamente las salidas de VM (*VM exits*) y la sobrecarga de interrupciones en CPUs AMD Zen.
+- **`avic=1`** (*Advanced Virtual Interrupt Controller*): Reduce significativamente las salidas de VM (*VM exits*) y la sobrecarga de interrupciones en CPUs AMD Zen 3 (desactivado por defecto en el kernel si no se declara explícitamente).
 - **`npt=1`** (*Nested Page Tables*): Paginación asistida por hardware para eliminar latencia en la gestión de memoria.
+- **`vgif=1`** (*Virtual Global Interrupt Flag*): Virtualización directa del enmascaramiento de interrupciones globales.
 
 ### Procesadores Intel Core / Xeon:
 En `/etc/modprobe.d/kvm_intel.conf`:
@@ -52,6 +56,7 @@ En sistemas modernos como CachyOS y Arch Linux, el servicio monolítico tradicio
 
 Los servicios se activan bajo demanda (*Systemd Socket Activation*) a través de:
 - `virtqemud.socket`: Controlador del hipervisor QEMU.
+- `virtlogd.socket` y `virtlockd.socket`: Gestión segura de registros y bloqueos de imágenes de máquinas virtuales.
 - `virtnetworkd.socket`: Gestión de redes virtuales (NAT `default`, bridges).
 - `virtstoraged.socket`: Gestión de pools de almacenamiento (`/var/lib/libvirt/images`).
 - `virtnodedevd.socket`: Asignación de dispositivos PCI/USB.
@@ -89,16 +94,16 @@ Garantiza que tanto las herramientas de terminal (`virsh`) como las aplicaciones
 
 ---
 
-## 5. Almacenamiento Btrfs NoCoW (`chattr +C`)
+## 5. Almacenamiento Btrfs NoCoW (`chattr +C`) y Aislamiento de Snapper
 
-CachyOS instala por defecto el sistema de archivos **Btrfs**. Los discos virtuales (`.qcow2`, `.raw`) sufren una grave degradación de rendimiento y alta fragmentación si Copy-on-Write (CoW) permanece activo.
+CachyOS instala por defecto **Btrfs** con snapshots de sistema en `/@` mediante **Snapper**. Si los discos virtuales (`.qcow2`, `.raw`) se alojan en un directorio común dentro de `/@`, cada snapshot de Snapper congela sus bloques (forzando CoW incluso con `+C` y consumiendo decenas de GB del SSD NVMe Kioxia de 512 GB).
 
-El script configura automáticamente el directorio de imágenes:
+El script crea automáticamente `/var/lib/libvirt/images` (y `~/.local/share/gnome-boxes/images`) como **subvolúmenes Btrfs anidados** con `NoCoW`:
 ```bash
-sudo mkdir -p /var/lib/libvirt/images
+sudo btrfs subvolume create /var/lib/libvirt/images
 sudo chattr +C /var/lib/libvirt/images
 ```
-Esto garantiza que todos los discos virtuales nuevos hereden el atributo `NoCoW`, eliminando la sobrecarga en el SSD NVMe.
+Esto excluye automáticamente las máquinas virtuales de los snapshots del sistema raíz y garantiza `NoCoW` puro y constante para máximo rendimiento `io_uring`.
 
 ---
 

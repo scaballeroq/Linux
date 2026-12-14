@@ -1,67 +1,33 @@
 #!/bin/bash
-# podman-postgres.sh - PostgreSQL Standalone en Podman Rootless
+# podman-postgres.sh - PostgreSQL 17 Standalone en Podman Rootless
 
 set -euo pipefail
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 CONTAINER_NAME="postgres-dev"
-NETWORK_NAME="cachy-net"
-PORT="5432:5432"
-IMAGE="docker.io/library/postgres:17-alpine"
+IMAGE="${POSTGRES_IMAGE:-docker.io/library/postgres:17-alpine}"
+HOST_PORT="${POSTGRES_PORT:-5432}"
 VOLUME_NAME="cachy-postgres-data"
 
-ensure_network() {
-    if ! podman network exists "$NETWORK_NAME" 2>/dev/null; then
-        podman network create "$NETWORK_NAME" >/dev/null
-    fi
-}
-
-show_status() {
-    echo "================================================================="
-    echo "📊 ESTADO DE $CONTAINER_NAME"
-    echo "================================================================="
-    if podman container exists "$CONTAINER_NAME" 2>/dev/null; then
-        podman ps -a --filter "name=^/${CONTAINER_NAME}$" --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}"
-    else
-        echo "Contenedor '$CONTAINER_NAME' no existe."
-    fi
-    echo "================================================================="
-}
-
-stop_container() {
-    echo "🛑 Deteniendo $CONTAINER_NAME..."
-    podman stop "$CONTAINER_NAME" 2>/dev/null || true
-    podman rm "$CONTAINER_NAME" 2>/dev/null || true
-    echo "✅ $CONTAINER_NAME detenido y removido."
-}
-
-show_logs() {
-    podman logs -f "$CONTAINER_NAME"
-}
+# shellcheck source=_common.sh
+source "$SCRIPT_DIR/_common.sh"
 
 start_container() {
     ensure_network
+    check_port_free "$HOST_PORT"
     echo "ℹ️ Iniciando PostgreSQL (17-alpine)..."
     podman run -d --replace \
         --name "$CONTAINER_NAME" \
         --network "$NETWORK_NAME" \
         -v "$VOLUME_NAME:/var/lib/postgresql/data:Z" \
-        -e POSTGRES_PASSWORD=postgres \
-        -p "$PORT" \
+        -e POSTGRES_USER="${POSTGRES_USER:-postgres}" \
+        -e POSTGRES_PASSWORD="${POSTGRES_PASSWORD:-postgres}" \
+        -e POSTGRES_DB="${POSTGRES_DB:-postgres}" \
+        --health-cmd "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-postgres}" \
+        --health-interval 10s \
+        -p "${BIND_ADDR}:${HOST_PORT}:5432" \
         "$IMAGE"
-    echo "✅ PostgreSQL iniciado en puerto 5432 (user: postgres, pass: postgres, volumen: $VOLUME_NAME)"
+    echo "✅ PostgreSQL iniciado en ${BIND_ADDR}:${HOST_PORT} (user: ${POSTGRES_USER:-postgres}, pass: ${POSTGRES_PASSWORD:-postgres}, volumen: $VOLUME_NAME)"
 }
 
-case "${1:-}" in
-    --status|-s|status) show_status ;;
-    --stop|stop)        stop_container ;;
-    --logs|-l|logs)     show_logs ;;
-    --help|-h|help)
-        echo "Uso: $0 [--status | --stop | --logs | --help]"
-        ;;
-    "") start_container ;;
-    *)
-        echo "Opción no reconocida: $1"
-        echo "Uso: $0 [--status | --stop | --logs | --help]"
-        exit 1
-        ;;
-esac
+dispatch_standalone_cli "${1:-}"

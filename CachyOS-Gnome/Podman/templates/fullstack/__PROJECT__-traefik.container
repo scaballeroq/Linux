@@ -1,20 +1,28 @@
 [Unit]
 Description=Traefik Proxy para __PROJECT__
+Requires=podman.socket
+After=podman.socket
 
 [Container]
 ContainerName=__PROJECT__-traefik
 Image=docker.io/library/traefik:v3.2
+SecurityLabelDisable=true
 Network=__PROJECT__.network
+# Nota: Puertos 80/443 requieren net.ipv4.ip_unprivileged_port_start <= 80
 PublishPort=80:80
 PublishPort=443:443
-PublishPort=8080:8080
+PublishPort=127.0.0.1:8080:8080
 Volume=__PODMAN_SOCKET__:/var/run/docker.sock:ro
-Exec=--providers.docker --providers.docker.exposedbydefault=false --entrypoints.web.address=:80 --entrypoints.websecure.address=:443 --api.dashboard=true --api.insecure=true --log.level=INFO
+Exec=--ping=true --providers.docker --providers.docker.exposedbydefault=false --entrypoints.web.address=:80 --entrypoints.websecure.address=:443 --api.dashboard=true --api.insecure=true --log.level=INFO
 HealthCmd=traefik healthcheck --ping
 HealthStartPeriod=10s
 HealthInterval=10s
 HealthRetries=3
 HealthTimeout=5s
+
+[Service]
+Restart=on-failure
+RestartSec=5
 
 [Install]
 WantedBy=__PROJECT__.target

@@ -1,66 +1,30 @@
 #!/bin/bash
-# podman-redis.sh - Redis Standalone en Podman Rootless
+# podman-redis.sh - Redis 7 Alpine Standalone en Podman Rootless
 
 set -euo pipefail
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 CONTAINER_NAME="redis-dev"
-NETWORK_NAME="cachy-net"
-PORT="6379:6379"
-IMAGE="docker.io/library/redis:7-alpine"
+IMAGE="${REDIS_IMAGE:-docker.io/library/redis:7-alpine}"
+HOST_PORT="${REDIS_PORT:-6379}"
 VOLUME_NAME="cachy-redis-data"
 
-ensure_network() {
-    if ! podman network exists "$NETWORK_NAME" 2>/dev/null; then
-        podman network create "$NETWORK_NAME" >/dev/null
-    fi
-}
-
-show_status() {
-    echo "================================================================="
-    echo "📊 ESTADO DE $CONTAINER_NAME"
-    echo "================================================================="
-    if podman container exists "$CONTAINER_NAME" 2>/dev/null; then
-        podman ps -a --filter "name=^/${CONTAINER_NAME}$" --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}"
-    else
-        echo "Contenedor '$CONTAINER_NAME' no existe."
-    fi
-    echo "================================================================="
-}
-
-stop_container() {
-    echo "🛑 Deteniendo $CONTAINER_NAME..."
-    podman stop "$CONTAINER_NAME" 2>/dev/null || true
-    podman rm "$CONTAINER_NAME" 2>/dev/null || true
-    echo "✅ $CONTAINER_NAME detenido y removido."
-}
-
-show_logs() {
-    podman logs -f "$CONTAINER_NAME"
-}
+# shellcheck source=_common.sh
+source "$SCRIPT_DIR/_common.sh"
 
 start_container() {
     ensure_network
-    echo "ℹ️ Iniciando Redis (7-alpine)..."
+    check_port_free "$HOST_PORT"
+    echo "ℹ️ Iniciando Redis (7-alpine con persistencia AOF)..."
     podman run -d --replace \
         --name "$CONTAINER_NAME" \
         --network "$NETWORK_NAME" \
         -v "$VOLUME_NAME:/data:Z" \
-        -p "$PORT" \
-        "$IMAGE"
-    echo "✅ Redis iniciado en puerto 6379 (volumen: $VOLUME_NAME)"
+        --health-cmd "redis-cli ping" \
+        --health-interval 10s \
+        -p "${BIND_ADDR}:${HOST_PORT}:6379" \
+        "$IMAGE" redis-server --appendonly yes
+    echo "✅ Redis iniciado en ${BIND_ADDR}:${HOST_PORT} (volumen: $VOLUME_NAME)"
 }
 
-case "${1:-}" in
-    --status|-s|status) show_status ;;
-    --stop|stop)        stop_container ;;
-    --logs|-l|logs)     show_logs ;;
-    --help|-h|help)
-        echo "Uso: $0 [--status | --stop | --logs | --help]"
-        ;;
-    "") start_container ;;
-    *)
-        echo "Opción no reconocida: $1"
-        echo "Uso: $0 [--status | --stop | --logs | --help]"
-        exit 1
-        ;;
-esac
+dispatch_standalone_cli "${1:-}"

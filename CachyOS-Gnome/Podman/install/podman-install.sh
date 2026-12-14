@@ -45,12 +45,13 @@ Opciones:
   --help, -h             Muestra este mensaje de ayuda.
 
 Características configuradas:
-  • Base CachyOS:        Verifica e instala complementos nativos (podman, netavark, aardvark-dns, catatonit, passt, shadow, podman-compose, podman-docker, fuse-overlayfs).
-  • Persistencia Linger: Habilita loginctl linger para que contenedores y Quadlets sigan corriendo sin sesión de terminal abierta.
+  • Base CachyOS:        Verifica e instala complementos nativos (podman, crun, netavark, aardvark-dns, catatonit, passt, shadow, podman-compose, podman-docker, buildah, skopeo).
+  • Runtime & Motor:     Configura crun, pasta (zero-copy rootless), journald, tz=local e image_parallel_copies=8 en containers.conf.
+  • Persistencia Linger: Habilita loginctl linger y podman-auto-update.timer para Quadlets con AutoUpdate=registry.
   • Docker Socket API:   Activa podman.socket en systemd user (/run/user/\$UID/podman/podman.sock).
-  • Sesión GNOME / GUI:  Inyecta DOCKER_HOST en ~/.config/environment.d/10-podman.conf para VS Code, DevContainers, Antigravity y OpenCode.
+  • Sesión GNOME / GUI:  Inyecta DOCKER_HOST en ~/.config/environment.d/10-podman.conf y D-Bus de sesión para VS Code, DevContainers y Antigravity.
   • Shells (Zsh / Bash): Integración modular en ~/.zshrc.d/ y ~/.bashrc.d/ con aliases y utilidades.
-  • Almacenamiento:      Configura driver overlay nativo en ~/.config/containers/storage.conf optimizado para Btrfs/NVMe.
+  • Almacenamiento:      Configura driver overlay nativo del kernel sobre Btrfs/NVMe en ~/.config/containers/storage.conf.
   • Registries:          Configura docker.io, quay.io, ghcr.io y registry.archlinux.org en ~/.config/containers/registries.conf.
   • CLI podman-utils:    Crea symlink en ~/.local/bin/podman-utils y autocompletado en Bash y Zsh.
   • Cortafuegos / Sysctl:Verifica interfaz podman+ en zona trusted de Firewalld y soporte de puertos <1024 (≥80).
@@ -71,10 +72,16 @@ show_status() {
         local linger_val
         linger_val=$(loginctl show-user "$USER" -p Linger --value 2>/dev/null || echo "no")
         echo "• Linger de Usuario:    $linger_val"
-        echo "• Red / Network Stack:  $(podman info --format '{{.Host.NetworkBackend}}' 2>/dev/null || echo 'netavark')"
-        echo "• Driver Storage:       $(podman info --format '{{.Store.GraphDriverName}}' 2>/dev/null || echo 'overlay')"
+        local autoupdate_status
+        autoupdate_status=$(systemctl --user is-enabled podman-auto-update.timer 2>/dev/null || true)
+        echo "• Auto-Update Timer:    ${autoupdate_status:-deshabilitado}"
+        echo "• OCI Runtime:          $(podman info --format '{{.Host.OCIRuntime.Name}}' 2>/dev/null || echo 'crun')"
+        echo "• Red / Rootless Net:   $(podman info --format '{{.Host.NetworkBackend}} / {{.Host.RootlessNetworkCmd}}' 2>/dev/null || echo 'netavark / pasta')"
+        echo "• Driver Storage:       $(podman info --format '{{.Store.GraphDriverName}} (backing: {{index .Store.GraphStatus "Backing Filesystem"}})' 2>/dev/null || podman info --format '{{.Store.GraphDriverName}}' 2>/dev/null || echo 'overlay')"
+        echo "• Config containers:    $([ -f "$HOME/.config/containers/containers.conf" ] && echo '~/.config/containers/containers.conf (optimizado)' || echo 'Por defecto (/usr/share/containers/containers.conf)')"
         echo "• SubUID/SubGID:        $(grep "^$USER:" /etc/subuid 2>/dev/null | cut -d: -f2,3 || echo 'No configurado')"
         echo "• Podman Compose:       $(command -v podman-compose &>/dev/null && echo 'Instalado' || echo 'No instalado')"
+        echo "• Buildah / Skopeo:     $(command -v buildah &>/dev/null && echo -n 'buildah: Sí' || echo -n 'buildah: No') | $(command -v skopeo &>/dev/null && echo 'skopeo: Sí' || echo 'skopeo: No')"
         echo "• Docker Emulation:     $(command -v docker &>/dev/null && echo 'Instalado (podman-docker)' || echo 'No instalado')"
         echo "• DOCKER_HOST actual:   ${DOCKER_HOST:-No exportado en la sesión actual}"
         echo "• CLI podman-utils:     $(command -v podman-utils &>/dev/null && echo 'Disponible en PATH (~/.local/bin/podman-utils)' || echo 'No enlazado')"
@@ -103,11 +110,13 @@ show_status() {
     echo "================================================================="
 }
 
-# 2. Verificar e instalar complementos opcionales con Pacman
+# 2. Verificar e instalar complementos con Pacman
 install_packages() {
     log_info "Verificando paquetes y complementos de Podman en CachyOS..."
-    local required_pkgs=(podman netavark aardvark-dns catatonit passt shadow)
-    local optional_pkgs=(podman-compose podman-docker fuse-overlayfs)
+    # Nota: No forzamos fuse-overlayfs porque Linux >= 5.13 + Btrfs en CachyOS
+    # soporta overlayfs nativo en modo rootless sin sobrecarga de FUSE en espacio de usuario.
+    local required_pkgs=(podman crun netavark aardvark-dns catatonit passt shadow)
+    local optional_pkgs=(podman-compose podman-docker buildah skopeo)
     local to_install=()
 
     for pkg in "${required_pkgs[@]}" "${optional_pkgs[@]}"; do
@@ -117,27 +126,74 @@ install_packages() {
     done
 
     if [ ${#to_install[@]} -eq 0 ]; then
-        log_ok "Todos los paquetes necesarios de Podman ya están instalados."
+        log_ok "Todos los paquetes de Podman y herramientas OCI ya están instalados."
     else
-        log_info "Paquetes complementarios detectados: ${to_install[*]}..."
-        if sudo -n true 2>/dev/null; then
-            sudo pacman -S --needed --noconfirm "${to_install[@]}" 2>/dev/null || true
-            log_ok "Paquetes verificados/instalados."
+        log_info "Instalando paquetes faltantes de Podman: ${to_install[*]}..."
+        if command -v sudo &>/dev/null; then
+            if sudo pacman -S --needed --noconfirm "${to_install[@]}"; then
+                log_ok "Paquetes instalados correctamente: ${to_install[*]}"
+            else
+                log_info "No se pudieron instalar todos los paquetes opcionales. Ejecuta manualmente: sudo pacman -S --needed ${to_install[*]}"
+            fi
         else
-            log_info "Para instalar los complementos opcionales ejecuta: sudo pacman -S --needed ${to_install[*]}"
+            log_info "Para instalar los complementos ejecuta: pacman -S --needed ${to_install[*]}"
         fi
     fi
 }
 
-# 3. Configurar almacenamiento overlay nativo optimizado para Btrfs/NVMe
+# 3. Configurar runtime y red rootless en containers.conf (HP ProBook 455 G10 - Ryzen 7 7730U)
+configure_containers_conf() {
+    log_info "Configurando motor y runtime OCI (containers.conf)..."
+    local containers_conf="$HOME/.config/containers/containers.conf"
+    mkdir -p "$(dirname "$containers_conf")"
+
+    if [ ! -f "$containers_conf" ]; then
+        cat <<'EOF' > "$containers_conf"
+# Configuración optimizada de Podman Rootless - CachyOS Workstation
+# Hardware: HP ProBook 455 G10 (AMD Ryzen 7 7730U 8C/16T, 32 GB RAM, NVMe Btrfs)
+
+[containers]
+log_driver = "journald"
+tz = "local"
+pids_limit = 4096
+
+[network]
+network_backend = "netavark"
+default_rootless_network_cmd = "pasta"
+
+[engine]
+runtime = "crun"
+cgroup_manager = "systemd"
+events_logger = "journald"
+# Descarga/extracción paralela de capas aprovechando los 8C/16T Zen 3 y NVMe PCIe
+image_parallel_copies = 8
+compression_format = "zstd"
+compose_warning_logs = false
+EOF
+        log_ok "containers.conf optimizado (crun + pasta + netavark + journald + 8 copias paralelas)."
+    else
+        log_info "containers.conf ya existe, manteniendo configuración existente."
+    fi
+}
+
+# 4. Configurar almacenamiento overlay nativo optimizado para Btrfs/NVMe
 configure_storage() {
     log_info "Configurando almacenamiento de contenedores (storage.conf)..."
     local storage_conf="$HOME/.config/containers/storage.conf"
+    local graph_root="$HOME/.local/share/containers/storage"
     mkdir -p "$(dirname "$storage_conf")"
 
     if [ ! -f "$storage_conf" ]; then
+        if [ -d "$graph_root" ] && [ -n "$(ls -A "$graph_root" 2>/dev/null)" ]; then
+            local active_driver
+            active_driver=$(podman info --format '{{.Store.GraphDriverName}}' 2>/dev/null || echo "overlay")
+            if [ "$active_driver" != "overlay" ]; then
+                log_info "Almacén activo detectado con driver '$active_driver'; se omite escritura de storage.conf para evitar conflictos (usa 'podman system reset' si deseas migrar a overlay)."
+                return 0
+            fi
+        fi
         cat <<'EOF' > "$storage_conf"
-# Configuración optimizada de almacenamiento Podman Rootless - CachyOS Workstation
+# Configuración optimizada de almacenamiento Podman Rootless - CachyOS Workstation (Kernel Overlay nativo sobre Btrfs/NVMe)
 [storage]
 driver = "overlay"
 
@@ -147,7 +203,7 @@ pull_options = {enable_partial_images = "true", use_hard_links = "false", ostree
 [storage.options.overlay]
 mountopt = "nodev"
 EOF
-        log_ok "storage.conf configurado con driver overlay nativo."
+        log_ok "storage.conf configurado con driver overlay nativo del kernel (sin sobrecarga FUSE)."
     else
         log_info "storage.conf ya existe, manteniendo configuración existente."
     fi
@@ -210,11 +266,12 @@ configure_subuids() {
     fi
 }
 
-# 7. Habilitar socket de Podman en Systemd User (Compatibilidad Docker API)
+# 7. Habilitar socket de Podman y actualizaciones automáticas en Systemd User
 enable_podman_socket() {
-    log_info "Habilitando podman.socket bajo demanda en systemd user..."
+    log_info "Habilitando podman.socket y podman-auto-update.timer en systemd user..."
     systemctl --user enable --now podman.socket 2>/dev/null || true
-    log_ok "Socket de Podman activo en /run/user/$(id -u)/podman/podman.sock."
+    systemctl --user enable --now podman-auto-update.timer 2>/dev/null || true
+    log_ok "Socket de Podman (/run/user/$(id -u)/podman/podman.sock) y timer de auto-update activos."
 }
 
 # 8. Exportar DOCKER_HOST en sesión GNOME y Shells (Zsh y Bash modulares)
@@ -229,6 +286,13 @@ configure_docker_host() {
 # Podman Docker API Socket para sesión de usuario GNOME / Wayland
 DOCKER_HOST=unix://$socket_path
 EOF
+
+    # Propagar inmediatamente a la sesión activa de systemd/D-Bus en GNOME Wayland sin requerir re-login
+    if command -v dbus-update-activation-environment &>/dev/null; then
+        DOCKER_HOST="unix://$socket_path" dbus-update-activation-environment --systemd DOCKER_HOST 2>/dev/null || true
+    elif command -v systemctl &>/dev/null; then
+        systemctl --user set-environment "DOCKER_HOST=unix://$socket_path" 2>/dev/null || true
+    fi
 
     # 8.2. Integración modular Zsh (~/.zshrc.d/podman.zsh) - Shell Principal en CachyOS
     mkdir -p "$HOME/.zshrc.d"
@@ -335,6 +399,7 @@ case "${1:-}" in
         echo "================================================================="
         require_non_root
         install_packages
+        configure_containers_conf
         configure_storage
         configure_registries
         enable_linger

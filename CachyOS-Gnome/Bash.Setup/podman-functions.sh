@@ -63,10 +63,13 @@ pclean-total() {
     podman system prune -af --volumes
 }
 
-# Eliminar contenedores parados
+# Eliminar contenedores parados (compatible con Zsh y Bash sin word-splitting inseguro)
 prm-stopped() {
-    local -a stopped_containers
-    stopped_containers=($(podman ps -aq -f status=exited 2>/dev/null))
+    local -a stopped_containers=()
+    local cid
+    while IFS= read -r cid; do
+        [ -n "$cid" ] && stopped_containers+=("$cid")
+    done < <(podman ps -aq -f status=exited 2>/dev/null)
     if [ ${#stopped_containers[@]} -gt 0 ]; then
         podman rm "${stopped_containers[@]}"
     else
@@ -76,8 +79,11 @@ prm-stopped() {
 
 # Eliminar imágenes huérfanas
 prmi-dangling() {
-    local -a dangling_images
-    dangling_images=($(podman images -f "dangling=true" -q 2>/dev/null))
+    local -a dangling_images=()
+    local iid
+    while IFS= read -r iid; do
+        [ -n "$iid" ] && dangling_images+=("$iid")
+    done < <(podman images -f "dangling=true" -q 2>/dev/null)
     if [ ${#dangling_images[@]} -gt 0 ]; then
         podman rmi "${dangling_images[@]}"
     else
@@ -94,10 +100,13 @@ alias psa='podman ps -a'
 alias pi='podman images'
 alias pv='podman volume ls'
 
-# Parada y eliminación segura
+# Parada y eliminación segura (compatible con Zsh y Bash)
 pstop-all() {
-    local -a running
-    running=($(podman ps -q 2>/dev/null))
+    local -a running=()
+    local cid
+    while IFS= read -r cid; do
+        [ -n "$cid" ] && running+=("$cid")
+    done < <(podman ps -q 2>/dev/null)
     if [ ${#running[@]} -gt 0 ]; then
         podman stop "${running[@]}"
     else
@@ -106,8 +115,11 @@ pstop-all() {
 }
 
 prm-all() {
-    local -a all_containers
-    all_containers=($(podman ps -aq 2>/dev/null))
+    local -a all_containers=()
+    local cid
+    while IFS= read -r cid; do
+        [ -n "$cid" ] && all_containers+=("$cid")
+    done < <(podman ps -aq 2>/dev/null)
     if [ ${#all_containers[@]} -gt 0 ]; then
         podman rm -f "${all_containers[@]}"
     else
@@ -116,8 +128,11 @@ prm-all() {
 }
 
 prmi-all() {
-    local -a all_images
-    all_images=($(podman images -q 2>/dev/null))
+    local -a all_images=()
+    local iid
+    while IFS= read -r iid; do
+        [ -n "$iid" ] && all_images+=("$iid")
+    done < <(podman images -q 2>/dev/null)
     if [ ${#all_images[@]} -gt 0 ]; then
         podman rmi -f "${all_images[@]}"
     else
@@ -137,14 +152,18 @@ quadlet-status() {
         done < <(find "$HOME/.config/containers/systemd" -name "*.container" -print0 2>/dev/null)
     fi
     if [ ${#units[@]} -gt 0 ]; then
-        systemctl --user status "${units[@]}"
+        systemctl --user status --no-pager "${units[@]}" || true
     else
-        systemctl --user list-units "*podman*" 2>/dev/null || echo "ℹ️ No hay servicios Quadlets configurados."
+        systemctl --user list-units "*podman*" --no-pager 2>/dev/null || echo "ℹ️ No hay servicios Quadlets configurados."
     fi
 }
 quadlet-logs() {
-    local service="${1:-container}"
-    journalctl --user -u "$service" -f -n 50
+    local service="${1:-}"
+    if [ -z "$service" ]; then
+        echo "Uso: quadlet-logs <unidad-servicio>"
+        return 1
+    fi
+    journalctl --user -u "$service" -f -n 50 --no-pager
 }
 
 echo "✅ Funciones y atajos de Podman cargados (pps, pexec, Quadlets)"
