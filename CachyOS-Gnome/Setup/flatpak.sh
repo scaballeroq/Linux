@@ -78,13 +78,17 @@ detect_gnome_settings() {
 # ------------------------------------------------------------------------------
 # 3. CATÁLOGO MODULAR DE APLICACIONES FLATHUB
 # ------------------------------------------------------------------------------
+THEME_RUNTIMES=(
+    "org.gtk.Gtk3theme.adw-gtk3"            # Tema Libadwaita claro para apps GTK3
+    "org.gtk.Gtk3theme.adw-gtk3-dark"       # Tema Libadwaita oscuro para apps GTK3
+)
+
 ESSENTIAL_APPS=(
     "com.github.tchx84.Flatseal"            # Gestor gráfico de permisos y overrides Flatpak
     "io.github.flattool.Warehouse"          # Gestión avanzada de paquetes, runtimes y espacio
     "com.mattjakeman.ExtensionManager"      # Gestor gráfico nativo de extensiones GNOME
     "org.localsend.localsend_app"           # Transferencia de archivos P2P segura en red local
-    "org.gtk.Gtk3theme.adw-gtk3"            # Tema Libadwaita claro para apps GTK3
-    "org.gtk.Gtk3theme.adw-gtk3-dark"       # Tema Libadwaita oscuro para apps GTK3
+    "${THEME_RUNTIMES[@]}"
 )
 
 DEV_APPS=(
@@ -141,7 +145,9 @@ ${BOLD}Uso:${NC}
   $0 [OPCIONES]
 
 ${BOLD}Opciones de Instalación:${NC}
-  (sin argumentos)    Instala el perfil estándar recomendado + overrides Wayland/AMD
+  (sin argumentos)    Configura Flathub, librerías/runtimes de tema (adw-gtk3) y overrides Wayland/AMD (sin apps)
+  --runtimes          Igual que sin argumentos: solo base Flatpak, Flathub, runtimes de tema y overrides
+  --default           Instala el perfil estándar recomendado de aplicaciones + overrides Wayland/AMD
   --all               Instala todo el catálogo (Esenciales + Dev + Multimedia + Ofimática)
   --essential         Instala utilidades base (Flatseal, Warehouse, Extension Manager, LocalSend, adw-gtk3)
   --dev               Instala suite de desarrollo (Podman Desktop, Bruno, DBeaver)
@@ -512,11 +518,13 @@ install_list() {
 # ------------------------------------------------------------------------------
 # 9. PARSEO DE ARGUMENTOS CLI Y CONTROL DE FLUJO
 # ------------------------------------------------------------------------------
-MODE="default"
+MODE="runtimes"
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
         -s|--status)       MODE="status"; shift ;;
+        --runtimes|--libs) MODE="runtimes"; shift ;;
+        --default)         MODE="default"; shift ;;
         --all)             MODE="all"; shift ;;
         --essential)       MODE="essential"; shift ;;
         --dev)             MODE="dev"; shift ;;
@@ -596,6 +604,10 @@ case "$MODE" in
         fi
         run_as_user flatpak uninstall --user --unused -y 2>/dev/null || true
         log_ok "Limpieza de Flatpak completada."
+        ;;
+    runtimes)
+        install_list "${THEME_RUNTIMES[@]}"
+        show_status
         ;;
     default)
         install_list "${DEFAULT_APPS[@]}"

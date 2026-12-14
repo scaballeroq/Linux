@@ -21,8 +21,8 @@ set -euo pipefail
 # ------------------------------------------------------------------------------
 # 1. CONSTANTES Y CONFIGURACIÓN ESTÉTICA
 # ------------------------------------------------------------------------------
-GIT_USER_NAME="NOMBRE"
-GIT_USER_EMAIL="EMAIL"
+GIT_USER_NAME="Sergio Caballero"
+GIT_USER_EMAIL="scaballeroq@gmail.com"
 
 BOLD=$'\033[1m'
 GREEN=$'\033[0;32m'

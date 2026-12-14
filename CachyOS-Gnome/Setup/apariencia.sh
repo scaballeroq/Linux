@@ -253,17 +253,28 @@ install_packages() {
 
     # Si Flatpak está instalado, asegurar los runtimes GTK3 de libadwaita para Flatpak
     if [[ "$SYNC_FLATPAK" == true ]] && command -v flatpak &>/dev/null; then
-        if flatpak remotes 2>/dev/null | grep -q "flathub"; then
+        local has_user_flathub=false has_sys_flathub=false
+        run_as_user flatpak remotes --user 2>/dev/null | grep -qw "flathub" && has_user_flathub=true
+        flatpak remotes --system 2>/dev/null | grep -qw "flathub" && has_sys_flathub=true
+
+        if [[ "$has_user_flathub" == true || "$has_sys_flathub" == true ]]; then
             local fp_runtimes=()
-            if ! flatpak list --runtime 2>/dev/null | grep -q "org.gtk.Gtk3theme.adw-gtk3-dark"; then
+            if ! flatpak list --runtime --columns=application 2>/dev/null | grep -qx "org.gtk.Gtk3theme.adw-gtk3-dark"; then
                 fp_runtimes+=("org.gtk.Gtk3theme.adw-gtk3-dark")
             fi
-            if ! flatpak list --runtime 2>/dev/null | grep -q "org.gtk.Gtk3theme.adw-gtk3 "; then
+            if ! flatpak list --runtime --columns=application 2>/dev/null | grep -qx "org.gtk.Gtk3theme.adw-gtk3"; then
                 fp_runtimes+=("org.gtk.Gtk3theme.adw-gtk3")
             fi
             if [[ ${#fp_runtimes[@]} -gt 0 ]]; then
                 log_info "Instalando runtimes Flatpak adw-gtk3 (${fp_runtimes[*]}) para consistencia visual..."
-                run_as_user flatpak install -y --user flathub "${fp_runtimes[@]}" 2>/dev/null || true
+                if [[ "$has_user_flathub" == true ]]; then
+                    run_as_user flatpak install -y --user --noninteractive flathub "${fp_runtimes[@]}" || \
+                        log_warn "No se pudieron instalar los runtimes Flatpak en modo usuario."
+                else
+                    require_sudo
+                    $SUDO flatpak install -y --system --noninteractive flathub "${fp_runtimes[@]}" || \
+                        log_warn "No se pudieron instalar los runtimes Flatpak a nivel de sistema."
+                fi
             fi
         fi
     fi
@@ -292,11 +303,13 @@ sync_papirus_folders() {
     esac
 
     log_info "Sincronizando color de carpetas Papirus a '$folder_color' (acento: $accent)..."
-    if [[ -n "$SUDO" || $EUID -eq 0 ]]; then
-        $SUDO papirus-folders -C "$folder_color" -t Papirus-Dark,Papirus 2>/dev/null || true
-    else
-        papirus-folders -C "$folder_color" -t Papirus-Dark,Papirus 2>/dev/null || true
-    fi
+    for theme_variant in Papirus-Dark Papirus; do
+        if [[ -n "$SUDO" || $EUID -eq 0 ]]; then
+            $SUDO papirus-folders -C "$folder_color" -t "$theme_variant" 2>/dev/null || true
+        else
+            papirus-folders -C "$folder_color" -t "$theme_variant" 2>/dev/null || true
+        fi
+    done
     log_ok "Carpetas Papirus actualizadas a tono '$folder_color'."
 }
 
@@ -707,10 +720,11 @@ fi
 # 13. SINCRONIZACIÓN CON FLATPAK
 # ------------------------------------------------------------------------------
 if [[ "$SYNC_FLATPAK" == true ]] && command -v flatpak &>/dev/null; then
-    log_info "Sincronizando temas y directorios de iconos con Flatpak..."
+    log_info "Sincronizando temas y directorios de iconos con Flatpak (sin inyectar GTK_THEME ni gtk-4.0)..."
+    # Nota: No inyectar GTK_THEME ni xdg-config/gtk-4.0 globalmente en Flatpak,
+    # ya que rompe widgets Libadwaita (GTK4). GTK3 toma adw-gtk3 vía xdg-config/gtk-3.0 y portal.
     run_as_user flatpak override --user \
         --filesystem=xdg-config/gtk-3.0:ro \
-        --filesystem=xdg-config/gtk-4.0:ro \
         --filesystem=/usr/share/icons:ro \
         --filesystem=xdg-data/icons:ro \
         --filesystem=/usr/share/themes:ro \
@@ -718,7 +732,7 @@ if [[ "$SYNC_FLATPAK" == true ]] && command -v flatpak &>/dev/null; then
         2>/dev/null || true
 
     run_as_user flatpak override --user \
-        --env=GTK_THEME="$GTK_THEME_VAL" \
+        --unset-env=GTK_THEME \
         --env=XCURSOR_THEME="$MODE_CURSOR" \
         --env=XCURSOR_SIZE="$CURSOR_SIZE" \
         2>/dev/null || true

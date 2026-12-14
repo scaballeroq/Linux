@@ -55,15 +55,15 @@ Hardware: HP ProBook 455 G10 (AMD Ryzen 7 7730U / 32 GB RAM DDR4 / 16 hilos)
 
 Configura zram-generator para crear un dispositivo zram0 comprimido en RAM con
 algoritmo zstd multinúcleo y prioridad máxima (100).
-Aplica optimizaciones de kernel: vm.page-cluster=0, vm.swappiness=180 y anti-microstutter.
+Aplica optimizaciones de kernel: vm.page-cluster=0, vm.swappiness=150 y anti-microstutter.
 
 ${BOLD}Uso:${NC}
   $0 [OPCIÓN]
 
 ${BOLD}Opciones:${NC}
-  (sin argumentos)   Aplica o verifica ZRAM optimizado al 50% de RAM (16 GB zram0 - Recomendado)
-  --half             Configura ZRAM al 50% de RAM (16 GB zram0)
-  --full             Configura ZRAM al 100% de RAM (32 GB zram0 - Modo agresivo de CachyOS)
+  (sin argumentos)   Aplica o verifica ZRAM optimizado al 100% de RAM (estándar CachyOS, ~30.7 GB zram0)
+  --full             Configura ZRAM al 100% de RAM (~30.7 GB zram0 - Recomendado en CachyOS)
+  --half             Configura ZRAM al 50% de RAM (~15.4 GB zram0)
   -s, --status       Muestra telemetría en tiempo real: ratio de compresión, ahorro y sysctl
   --disable          Desactiva completamente ZRAM, resetea dispositivos y restaura sysctl
   -h, --help         Muestra esta ayuda
@@ -99,7 +99,7 @@ show_status() {
     fi
     echo "-----------------------------------------------------------------"
     echo -e "• Parámetros de Kernel de Memoria (Sysctl):"
-    echo -e "   - vm.swappiness:                 ${CYAN}$(sysctl -n vm.swappiness 2>/dev/null || echo 'n/a')${NC} (Recomendado: 180)"
+    echo -e "   - vm.swappiness:                 ${CYAN}$(sysctl -n vm.swappiness 2>/dev/null || echo 'n/a')${NC} (Recomendado CachyOS ZRAM: 150)"
     echo -e "   - vm.page-cluster:               ${CYAN}$(sysctl -n vm.page-cluster 2>/dev/null || echo 'n/a')${NC} (Recomendado ZRAM: 0)"
     echo -e "   - vm.watermark_boost_factor:     ${CYAN}$(sysctl -n vm.watermark_boost_factor 2>/dev/null || echo 'n/a')${NC} (Recomendado: 0)"
     echo -e "   - vm.watermark_scale_factor:     ${CYAN}$(sysctl -n vm.watermark_scale_factor 2>/dev/null || echo 'n/a')${NC} (Recomendado: 125)"
@@ -122,13 +122,13 @@ disable_zram() {
 }
 
 setup_zram() {
-    local target_ratio="${1:-half}"
-    local size_expr="ram / 2"
-    local size_desc="50% de la RAM (16 GB)"
+    local target_ratio="${1:-full}"
+    local size_expr="ram"
+    local size_desc="100% de la RAM (~30.7 GB, estándar CachyOS)"
 
-    if [ "$target_ratio" = "full" ]; then
-        size_expr="ram"
-        size_desc="100% de la RAM (32 GB)"
+    if [ "$target_ratio" = "half" ]; then
+        size_expr="ram / 2"
+        size_desc="50% de la RAM (~15.4 GB)"
     fi
 
     log_info "Configurando Swap comprimida en ZRAM para 32 GB RAM [$size_desc]..."
@@ -138,9 +138,9 @@ setup_zram() {
         $SUDO pacman -S --needed --noconfirm zram-generator 2>/dev/null || true
     fi
 
-    # 2. Generar /etc/systemd/zram-generator.conf
-    log_info "Generando $ZRAM_CONF ($size_desc, algoritmo zstd)..."
-    $SUDO tee "$ZRAM_CONF" > /dev/null << EOF
+    # 2. Comprobar idempotencia antes de sobrescribir o reiniciar zram0
+    local desired_conf needs_zram_restart=false
+    desired_conf=$(cat << EOF
 # =============================================================================
 # zram-generator.conf - Configuración ZRAM para HP ProBook 455 G10 (32GB RAM)
 # =============================================================================
@@ -150,15 +150,32 @@ compression-algorithm = zstd
 swap-priority = 100
 fs-type = swap
 EOF
+)
+    local active_conf_file="$ZRAM_CONF"
+    if [ ! -f "$ZRAM_CONF" ] && [ -f "/usr/lib/systemd/zram-generator.conf" ]; then
+        active_conf_file="/usr/lib/systemd/zram-generator.conf"
+    fi
 
-    # 3. Aplicar parámetros de kernel optimizados para ZRAM
+    local current_algo current_expr
+    current_algo=$(grep -E '^[[:space:]]*compression-algorithm[[:space:]]*=' "$active_conf_file" 2>/dev/null | cut -d= -f2 | xargs || echo "")
+    current_expr=$(grep -E '^[[:space:]]*zram-size[[:space:]]*=' "$active_conf_file" 2>/dev/null | cut -d= -f2 | xargs || echo "")
+
+    if [ "$current_algo" = "zstd" ] && [ "$current_expr" = "$size_expr" ] && [ -b "/dev/zram0" ] && swapon --show=NAME --noheadings 2>/dev/null | grep -qx "/dev/zram0"; then
+        log_ok "ZRAM ya está activo con la configuración deseada ($size_desc, zstd). Sin reinicio disruptivo."
+    else
+        log_info "Generando $ZRAM_CONF ($size_desc, algoritmo zstd)..."
+        echo "$desired_conf" | $SUDO tee "$ZRAM_CONF" > /dev/null
+        needs_zram_restart=true
+    fi
+
+    # 3. Aplicar parámetros de kernel optimizados para ZRAM (alineado con cachyos-tuning.sh)
     log_info "Aplicando parámetros de Kernel en $ZRAM_SYSCTL..."
     $SUDO tee "$ZRAM_SYSCTL" > /dev/null << 'EOF'
 # =============================================================================
 # 99-zram.conf - Ajustes de Kernel para Swap en Memoria Comprimida (zstd)
 # =============================================================================
 # Priorizar swap en RAM comprimida manteniendo la caché de archivos VFS
-vm.swappiness = 180
+vm.swappiness = 150
 
 # Lectura de páginas individuales (0 = 1 página), eliminando latencia de readahead en RAM
 vm.page-cluster = 0
@@ -175,35 +192,37 @@ EOF
 
     $SUDO sysctl -p "$ZRAM_SYSCTL" >/dev/null 2>&1 || $SUDO sysctl --system >/dev/null 2>&1 || true
 
-    # 4. Reinicio seguro e idempotente de ZRAM
-    log_info "Aplicando configuración y recargando systemd-zram-setup@zram0..."
-    $SUDO systemctl daemon-reload
-    if [ -b "/dev/zram0" ]; then
-        $SUDO swapoff /dev/zram0 2>/dev/null || true
-        if command -v zramctl &>/dev/null; then
-            $SUDO zramctl --reset /dev/zram0 2>/dev/null || true
+    # 4. Reinicio seguro e idempotente de ZRAM solo si cambió la configuración
+    if [ "$needs_zram_restart" = true ]; then
+        log_info "Aplicando configuración y recargando systemd-zram-setup@zram0..."
+        $SUDO systemctl daemon-reload
+        if [ -b "/dev/zram0" ]; then
+            $SUDO swapoff /dev/zram0 2>/dev/null || true
+            if command -v zramctl &>/dev/null; then
+                $SUDO zramctl --reset /dev/zram0 2>/dev/null || true
+            fi
         fi
+        $SUDO systemctl restart systemd-zram-setup@zram0.service 2>/dev/null || true
     fi
-    $SUDO systemctl restart systemd-zram-setup@zram0.service 2>/dev/null || true
 
     log_ok "ZRAM (zstd, $size_desc, prioridad 100) configurado y activo con éxito."
 }
 
-ACTION="${1:-half}"
+ACTION="${1:-}"
 case "$ACTION" in
-    -s|--status)
+    -s|--status|status)
         show_status
         ;;
-    --disable)
+    --disable|disable)
         disable_zram
         ;;
-    --half|"")
+    --half|half)
         setup_zram "half"
         ;;
-    --full)
+    --full|full|"")
         setup_zram "full"
         ;;
-    -h|--help)
+    -h|--help|help)
         show_help
         ;;
     *)

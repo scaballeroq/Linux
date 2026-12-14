@@ -11,7 +11,7 @@
 #   - AMD P-State EPP (energy_performance_preference) y telemetría térmica por hardware
 #   - Telemetría avanzada: batería BAT0 (salud Wh, ciclos, potencia W y tiempo estimado),
 #     sensores térmicos (k10temp CPU Tctl, amdgpu, NVMe Kioxia y ventilador HP en RPM)
-#   - Optimización de Wi-Fi MediaTek MT7921 (NetworkManager powersave = 2) sin caídas ni jitter
+#   - Optimización de Wi-Fi MediaTek MT7922 (driver mt7921e, NetworkManager powersave = 2) sin caídas ni jitter
 #   - Detección de GPU única AMD Barcelo (evita daemons redundantes como switcheroo-control)
 #   - Cierre de tapa inteligente en systemd-logind (HandleLidSwitchDocked/ExternalPower=ignore)
 #   - Recarga segura de logind (systemctl reload) sin reiniciar la sesión gráfica Wayland
@@ -113,7 +113,7 @@ ${BOLD}💻 Optimizador de Portátil para Desarrollo - CachyOS Workstation (GNOM
 Hardware: HP ProBook 455 G10 (AMD Ryzen 7 7730U / 32 GB RAM / NVMe / Triple Pantalla)
 
 Configura perfiles de energía (AMD P-State EPP + power-profiles-daemon),
-estabilidad Wi-Fi (MediaTek MT7921), gestos Touchpad Wayland, topología multimonitor
+estabilidad Wi-Fi (MediaTek MT7922 / mt7921e), gestos Touchpad Wayland, topología multimonitor
 (DP-3, DP-4, eDP-1), cierre de tapa inteligente en estación acoplada (systemd-logind)
 y pila Bluetooth BlueZ con FastConnectable y telemetría de batería.
 
@@ -349,9 +349,9 @@ show_status() {
     fi
 
     if [[ -f "$NM_WIFI_DROPIN" ]]; then
-        echo -e "  • Wi-Fi MT7921 Power-Save:   ${GREEN}Optimizado (Powersave deshabilitado para baja latencia)${NC}"
+        echo -e "  • Wi-Fi MT7922 Power-Save:   ${GREEN}Optimizado (Powersave deshabilitado para baja latencia)${NC}"
     else
-        echo -e "  • Wi-Fi MT7921 Power-Save:   ${YELLOW}Predeterminado de NetworkManager${NC}"
+        echo -e "  • Wi-Fi MT7922 Power-Save:   ${YELLOW}Predeterminado de NetworkManager${NC}"
     fi
 
     local tap_click nat_scroll tap_drag mouse_scroll numlock click_method
@@ -438,7 +438,7 @@ setup_power() {
     run_as_user gsettings set org.gnome.settings-daemon.plugins.power sleep-inactive-ac-type 'nothing' 2>/dev/null || true
     run_as_user gsettings set org.gnome.settings-daemon.plugins.power sleep-inactive-ac-timeout 0 2>/dev/null || true
     run_as_user gsettings set org.gnome.settings-daemon.plugins.power sleep-inactive-battery-type 'suspend' 2>/dev/null || true
-    run_as_user gsettings set org.gnome.settings-daemon.plugins.power sleep-inactive-battery-timeout 1200 2>/dev/null || true
+    run_as_user gsettings set org.gnome.settings-daemon.plugins.power sleep-inactive-battery-timeout 900 2>/dev/null || true
     run_as_user gsettings set org.gnome.settings-daemon.plugins.power idle-dim true 2>/dev/null || true
     run_as_user gsettings set org.gnome.settings-daemon.plugins.power power-button-action 'interactive' 2>/dev/null || true
     run_as_user gsettings set org.gnome.desktop.interface show-battery-percentage true 2>/dev/null || true
@@ -461,15 +461,15 @@ setup_power() {
 }
 
 # ------------------------------------------------------------------------------
-# 6. MÓDULO DE ESTABILIDAD WI-FI (MediaTek MT7921)
+# 6. MÓDULO DE ESTABILIDAD WI-FI (MediaTek MT7922 / driver mt7921e)
 # ------------------------------------------------------------------------------
 setup_wifi() {
-    log_info "Configurando optimización y estabilidad Wi-Fi (MediaTek MT7921)..."
+    log_info "Configurando optimización y estabilidad Wi-Fi (MediaTek MT7922 / mt7921e)..."
 
     local wifi_conf
     wifi_conf=$(cat << 'EOF'
 # ==============================================================================
-#  Estabilidad de Wi-Fi para Portátil HP ProBook 455 G10 (MediaTek MT7921)
+#  Estabilidad de Wi-Fi para Portátil HP ProBook 455 G10 (MediaTek MT7922 / mt7921e)
 #  wifi.powersave = 2 (Deshabilitado) evita pérdida de paquetes y pings elevados
 # ==============================================================================
 [connection]
@@ -609,32 +609,38 @@ setup_bluetooth() {
     local needs_restart=false
 
     if [[ -f "$BT_CONF" ]]; then
-        # FastConnectable
+        # FastConnectable (pertenece a [General])
         if ! grep -qE "^FastConnectable\s*=\s*true" "$BT_CONF" 2>/dev/null; then
             if grep -q "^#*FastConnectable" "$BT_CONF" 2>/dev/null; then
                 $SUDO sed -i 's/^#*FastConnectable.*/FastConnectable = true/' "$BT_CONF"
+            elif grep -q "^\[General\]" "$BT_CONF" 2>/dev/null; then
+                $SUDO sed -i '/^\[General\]/a FastConnectable = true' "$BT_CONF"
             else
-                echo "FastConnectable = true" | $SUDO tee -a "$BT_CONF" > /dev/null
+                printf "\n[General]\nFastConnectable = true\n" | $SUDO tee -a "$BT_CONF" > /dev/null
             fi
             needs_restart=true
         fi
 
-        # Experimental: expone nivel de batería de periféricos en GNOME Shell
+        # Experimental: expone nivel de batería de periféricos en GNOME Shell (pertenece a [General])
         if ! grep -qE "^Experimental\s*=\s*true" "$BT_CONF" 2>/dev/null; then
             if grep -q "^#*Experimental\s*=" "$BT_CONF" 2>/dev/null; then
                 $SUDO sed -i 's/^#*Experimental\s*=.*/Experimental = true/' "$BT_CONF"
+            elif grep -q "^\[General\]" "$BT_CONF" 2>/dev/null; then
+                $SUDO sed -i '/^\[General\]/a Experimental = true' "$BT_CONF"
             else
-                echo "Experimental = true" | $SUDO tee -a "$BT_CONF" > /dev/null
+                printf "\n[General]\nExperimental = true\n" | $SUDO tee -a "$BT_CONF" > /dev/null
             fi
             needs_restart=true
         fi
 
-        # AutoEnable
+        # AutoEnable (pertenece a [Policy] en BlueZ)
         if ! grep -qE "^AutoEnable\s*=\s*true" "$BT_CONF" 2>/dev/null; then
             if grep -q "^#*AutoEnable" "$BT_CONF" 2>/dev/null; then
                 $SUDO sed -i 's/^#*AutoEnable.*/AutoEnable = true/' "$BT_CONF"
+            elif grep -q "^\[Policy\]" "$BT_CONF" 2>/dev/null; then
+                $SUDO sed -i '/^\[Policy\]/a AutoEnable = true' "$BT_CONF"
             else
-                echo "AutoEnable = true" | $SUDO tee -a "$BT_CONF" > /dev/null
+                printf "\n[Policy]\nAutoEnable = true\n" | $SUDO tee -a "$BT_CONF" > /dev/null
             fi
             needs_restart=true
         fi
@@ -642,9 +648,11 @@ setup_bluetooth() {
         $SUDO mkdir -p /etc/bluetooth
         cat << 'EOF' | $SUDO tee "$BT_CONF" > /dev/null
 [General]
-AutoEnable = true
 FastConnectable = true
 Experimental = true
+
+[Policy]
+AutoEnable = true
 EOF
         needs_restart=true
     fi

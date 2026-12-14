@@ -108,7 +108,7 @@ show_status() {
     echo "-----------------------------------------------------------------"
     echo -e "${BOLD}• Repositorios Activos en pacman.conf:${NC}"
     if [ -f "$PACMAN_CONF" ]; then
-        grep -E "^\[.*\]" "$PACMAN_CONF" | grep -vE "^\[options\]" | while read -r repo; do
+        grep -oE "^\[[^]]+\]" "$PACMAN_CONF" | grep -vE "^\[options\]" | while read -r repo; do
             case "$repo" in
                 "[cachyos-v3]"|"[cachyos-extra-v3]"|"[cachyos-core-v3]")
                     echo -e "   - ${GREEN}${repo}${NC} (CachyOS x86-64-v3 Optimizado)"
@@ -297,17 +297,15 @@ setup_pacman() {
     # Instalar paru oficial precompilado de CachyOS si no está presente
     if ! command -v paru &>/dev/null; then
         log_info "Instalando paru (AUR Helper oficial optimizado de CachyOS)..."
-        $SUDO pacman -S --needed --noconfirm paru 2>/dev/null || log_warn "No se pudo instalar paru automáticamente; instálalo con: sudo pacman -S paru"
+        $SUDO pacman -S --needed --noconfirm paru 2>/dev/null || log_warn "No se pudo instalar paru automáticamente; instálalo con: sudo pacman -Syu paru"
         if command -v paru &>/dev/null; then
             log_ok "paru instalado y listo para su uso."
         fi
     fi
 
-    # Actualización segura de bases de datos
-    log_info "Sincronizando índices de paquetes de Pacman..."
-    $SUDO pacman -Sy
+    # Nota: No ejecutamos 'pacman -Sy' aislado para evitar Partial Upgrades en Arch/CachyOS
     log_ok "Configuración de repositorios y Pacman completada con éxito."
-    echo -e "${YELLOW}💡 Consejo: Para actualizar paquetes de forma completa y segura sin inconsistencias, ejecuta:${NC}"
+    echo -e "${YELLOW}💡 Consejo: Para sincronizar bases de datos y actualizar de forma segura (sin partial upgrades), ejecuta:${NC}"
     echo -e "   ${BOLD}$0 --update${NC}  o  ${BOLD}paru -Syu${NC}"
 }
 

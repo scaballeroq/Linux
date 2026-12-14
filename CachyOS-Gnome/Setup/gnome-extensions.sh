@@ -99,7 +99,6 @@ EXTENSION_UUIDS=(
     "places-menu@gnome-shell-extensions.gcampax.github.com"
     "just-perfection-desktop@just-perfection"
     "gsconnect@andyholmes.github.io"
-    "tiling-assistant@leleat-on-github"
     "tilingshell@ferrarodomenico.com"
     "multi-monitors-bar@frederykabryan"
     "quick-settings-audio-panel@rayzeq.github.io"
@@ -196,7 +195,7 @@ install_ego_extensions() {
 
         log_info "Consultando catálogo EGO: $item (GNOME Shell $shell_major)..."
         local info_json
-        info_json=$(curl -s "https://extensions.gnome.org/extension-info/?${api_query}&shell_version=${shell_major}" 2>/dev/null || echo "")
+        info_json=$(curl -fsSL --connect-timeout 10 --max-time 30 "https://extensions.gnome.org/extension-info/?${api_query}&shell_version=${shell_major}" 2>/dev/null || echo "")
 
         local dl_url ext_name
         dl_url=$(echo "$info_json" | jq -r '.download_url // empty' 2>/dev/null || echo "")
@@ -205,7 +204,7 @@ install_ego_extensions() {
 
         # Si no hubo descarga exacta para la versión mayor, buscar última versión publicada
         if [[ -z "$dl_url" ]]; then
-            info_json=$(curl -s "https://extensions.gnome.org/extension-info/?${api_query}" 2>/dev/null || echo "")
+            info_json=$(curl -fsSL --connect-timeout 10 --max-time 30 "https://extensions.gnome.org/extension-info/?${api_query}" 2>/dev/null || echo "")
             dl_url=$(echo "$info_json" | jq -r '.download_url // empty' 2>/dev/null || echo "")
             [[ -z "$ext_name" ]] && ext_name=$(echo "$info_json" | jq -r '.name // empty' 2>/dev/null || echo "$item")
             [[ -z "$uuid" ]] && uuid=$(echo "$info_json" | jq -r '.uuid // empty' 2>/dev/null || echo "")
@@ -242,7 +241,7 @@ install_ego_extensions() {
         local temp_zip
         temp_zip=$(mktemp /tmp/gnome_ext_XXXXXX.zip)
 
-        if curl -sL "https://extensions.gnome.org${dl_url}" -o "$temp_zip"; then
+        if curl -fsSL --connect-timeout 10 --max-time 60 "https://extensions.gnome.org${dl_url}" -o "$temp_zip"; then
             run_as_user mkdir -p "$dest_path"
             run_as_user unzip -q -o "$temp_zip" -d "$dest_path"
             rm -f "$temp_zip"
@@ -252,8 +251,7 @@ install_ego_extensions() {
                 local current_versions
                 current_versions=$(jq -r '."shell-version"[]?' "$dest_path/metadata.json" 2>/dev/null || echo "")
                 if ! echo "$current_versions" | grep -qx "$shell_major"; then
-                    jq --arg v "$shell_major" '."shell-version" += [$v]' "$dest_path/metadata.json" > "$dest_path/metadata.json.tmp" && \
-                    mv "$dest_path/metadata.json.tmp" "$dest_path/metadata.json"
+                    run_as_user bash -c 'jq --arg v "$1" ".\"shell-version\" += [\$v]" "$2" > "$2.tmp" && mv "$2.tmp" "$2"' _ "$shell_major" "$dest_path/metadata.json" 2>/dev/null || true
                 fi
             fi
 

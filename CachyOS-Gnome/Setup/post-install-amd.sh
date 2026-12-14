@@ -11,7 +11,7 @@
 #   - Integración de Chaotic-AUR para paquetes precompilados rápidos.
 #   - Microcódigo AMD Ryzen (amd-ucode) y firmware oficial (linux-firmware).
 #   - Early KMS con driver amdgpu en mkinitcpio para arranque limpio multi-monitor.
-#   - Stack gráfico Mesa RADV (Vulkan) y aceleración por hardware VA-API (libva-mesa-driver).
+#   - Stack gráfico Mesa RADV (Vulkan) y aceleración por hardware VA-API integrada en Mesa.
 #   - Librerías multilib de 32-bit para Vulkan y Mesa (lib32-vulkan-radeon, lib32-mesa).
 #   - Utilidades de diagnóstico por hardware (vulkan-tools, libva-utils).
 #   - Despliegue de ZRAM Swap (zstd), Flathub oficial y TRIM periódico para SSD NVMe Kioxia.
@@ -100,15 +100,15 @@ show_status() {
     echo "• Modelo de CPU:                 $(grep -m1 "model name" /proc/cpuinfo | cut -d: -f2 | sed 's/^[ \t]*//')"
     echo "• Núcleos / Hilos lógicos:       $(nproc) hilos"
     echo "• GPU Detectada:                 $(lspci 2>/dev/null | grep -i 'vga\|display' | cut -d: -f3 | sed 's/^[ \t]*//' || echo 'AMD Radeon Graphics')"
-    echo "• Driver Kernel en uso:          $(lspci -k 2>/dev/null | grep -A 2 -E "VGA|3D" | grep "Kernel driver in use" | awk '{print $5}' || echo 'amdgpu')"
+    echo "• Driver Kernel en uso:          $(lspci -k 2>/dev/null | grep -A 4 -E "VGA|3D" | grep "Kernel driver in use" | head -n1 | awk '{print $5}' || echo 'amdgpu')"
     echo "-----------------------------------------------------------------"
     echo "• Microcódigo AMD instalado:     $(pacman -Q amd-ucode &>/dev/null && echo "${GREEN}Instalado${NC}" || echo "${RED}No instalado${NC}")"
-    echo "• Firmware AMD instalado:        $(pacman -Q linux-firmware &>/dev/null && echo "${GREEN}Instalado${NC}" || echo "${RED}No instalado${NC}")"
+    echo "• Firmware AMD instalado:        $( (pacman -Q linux-firmware &>/dev/null || pacman -Q linux-firmware-amdgpu &>/dev/null) && echo "${GREEN}Instalado${NC}" || echo "${RED}No instalado${NC}")"
     echo "• Early KMS amdgpu mkinitcpio:   $(grep -q "amdgpu" /etc/mkinitcpio.conf 2>/dev/null && echo "${GREEN}Activo${NC}" || echo "${YELLOW}No configurado en MODULES${NC}")"
     echo "• Mesa RADV Vulkan (64-bit):     $(pacman -Q vulkan-radeon &>/dev/null && echo "${GREEN}Instalado${NC}" || echo "${RED}Falta vulkan-radeon${NC}")"
     echo "• Mesa RADV Vulkan (32-bit):     $(pacman -Q lib32-vulkan-radeon &>/dev/null && echo "${GREEN}Instalado${NC}" || echo "${YELLOW}Falta lib32-vulkan-radeon${NC}")"
-    echo "• Driver VA-API (libva-mesa):    $(pacman -Q libva-mesa-driver &>/dev/null && echo "${GREEN}Instalado${NC}" || echo "${RED}Falta libva-mesa-driver${NC}")"
-    echo "• VA-API 32-bit:                 $(pacman -Q lib32-libva-mesa-driver &>/dev/null && echo "${GREEN}Instalado${NC}" || echo "${YELLOW}No instalado${NC}")"
+    echo "• Driver VA-API (Mesa 64-bit):   $( (pacman -T libva-mesa-driver &>/dev/null || pacman -Q mesa &>/dev/null) && echo "${GREEN}Instalado (integrado en mesa)${NC}" || echo "${RED}Falta mesa${NC}")"
+    echo "• VA-API 32-bit (lib32-mesa):    $(pacman -Q lib32-mesa &>/dev/null && echo "${GREEN}Instalado (integrado en lib32-mesa)${NC}" || echo "${YELLOW}No instalado${NC}")"
     echo "-----------------------------------------------------------------"
     echo "• Topología de Pantallas (DRM):"
     if [ -d "/sys/class/drm" ]; then
@@ -156,8 +156,8 @@ run_setup() {
         echo -e "\n[chaotic-aur]\nInclude = /etc/pacman.d/chaotic-mirrorlist" | $SUDO tee -a "$PACMAN_CONF" > /dev/null
     fi
 
-    echo "🔄 [3/11] Actualizando bases de datos de paquetes..."
-    $SUDO pacman -Sy --noconfirm
+    echo "🔄 [3/11] Sincronizando y actualizando el sistema (evitando partial upgrades)..."
+    $SUDO pacman -Syu --noconfirm
 
     # 4. Microcódigo y Firmware para AMD
     log_info "[4/11] Instalando microcódigo y firmware AMD..."
@@ -177,7 +177,11 @@ run_setup() {
                 $SUDO sed -i 's/(  amdgpu/(amdgpu/' "$MKINITCPIO_CONF"
             fi
             log_info "Regenerando initramfs para kernel actual..."
-            $SUDO mkinitcpio -P || true
+            if command -v limine-mkinitcpio &>/dev/null; then
+                $SUDO limine-mkinitcpio || $SUDO mkinitcpio -P || true
+            else
+                $SUDO mkinitcpio -P || true
+            fi
             log_ok "Early KMS amdgpu configurado correctamente."
         else
             log_ok "Early KMS (amdgpu) ya está activo en mkinitcpio."
@@ -199,9 +203,10 @@ run_setup() {
         vulkan-tools \
         libva-utils
 
-    # 7. Herramientas de telemetría y diagnósticos de hardware
-    log_info "[7/11] Instalando utilidades de hardware AMD y sensores..."
+    # 7. Herramientas de telemetría, orquestación (just) y diagnósticos de hardware
+    log_info "[7/11] Instalando utilidades de hardware AMD, sensores y just..."
     $SUDO pacman -S --needed --noconfirm \
+        just \
         lm_sensors \
         pciutils \
         usbutils \

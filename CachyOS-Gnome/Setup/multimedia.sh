@@ -6,7 +6,7 @@
 # ==============================================================================
 # Características:
 #   - Códecs completos nativos sin restricciones de patentes (FFmpeg completo, GStreamer).
-#   - Aceleración por hardware AMD Radeon (Mesa): libva-mesa-driver (VCN H.264/HEVC/VP9 decode y H.264/HEVC encode).
+#   - Aceleración por hardware AMD Radeon (Mesa): VA-API integrado en mesa (VCN H.264/HEVC/VP9 decode y H.264/HEVC encode).
 #   - Pila GStreamer completa (base, good, bad, ugly, libav, pipewire y gst-plugin-va nativo).
 #   - Generación de miniaturas GNOME (glycin, ffmpegthumbnailer, webp-pixbuf-loader, libheif, libwebp).
 #   - Ajuste de Nautilus para previsualizar vídeos pesados (límite 500 MB) y limpieza de caché corrupta.
@@ -112,7 +112,7 @@ show_status() {
 
     echo -e "${BOLD}💻 Hardware Gráfico y Kernel:${NC}"
     echo -e "  • Procesador (CPU)                  : $(grep -m1 "model name" /proc/cpuinfo | cut -d: -f2 | sed 's/^[ \t]*//')"
-    echo -e "  • Controlador Kernel (GPU)          : $(lspci -k 2>/dev/null | grep -A 2 -E "VGA|3D" | grep "Kernel driver in use" | awk '{print $5}' || echo 'amdgpu')"
+    echo -e "  • Controlador Kernel (GPU)          : $(lspci -k 2>/dev/null | grep -A 4 -E "VGA|3D" | grep "Kernel driver in use" | head -n1 | awk '{print $5}' || echo 'amdgpu')"
     echo -e "  • Dispositivo Vulkan Primario       : $(vulkaninfo --summary 2>/dev/null | grep -m1 "deviceName" | cut -d= -f2 | sed 's/^[ \t]*//' || echo 'Radeon Graphics (RADV)')"
 
     echo -e "\n${BOLD}📦 Controladores de Aceleración Gráfica (Mesa / VA-API / Vulkan):${NC}"

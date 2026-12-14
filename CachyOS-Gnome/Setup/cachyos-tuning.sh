@@ -6,7 +6,7 @@
 # CPU:       AMD Ryzen 7 7730U (8 núcleos / 16 hilos Zen 3 / Barcelo-R, boost 4.5 GHz)
 # GPU:       AMD Radeon Graphics (Vega 8 / Barcelo, Mesa RADV, VA-API hardware)
 # RAM:       32 GB DDR4 3200 MHz con ZRAM Swap (zstd) + UKSMD/KSM
-# NVMe:      512 GB SSD NVMe Kioxia KBG50ZNV512G (Kyber I/O Scheduler + fstrim)
+# NVMe:      512 GB SSD NVMe Kioxia KBG50ZNV512G (I/O Scheduler 'none' + Btrfs discard=async / fstrim)
 # Pantallas: Topología Triple Monitor FHD 1080p (DP-3, DP-4, eDP-1)
 # Entorno:   GNOME Shell 51+ (Wayland / Mutter)
 # ==============================================================================
@@ -16,9 +16,9 @@
 #   ./cachyos-tuning.sh --no-install    -> Aplica optimizaciones sin instalar paquetes pacman
 #   ./cachyos-tuning.sh --sysctl        -> Aplica únicamente los ajustes de Kernel Sysctl
 #   ./cachyos-tuning.sh --network       -> Carga módulos (BBR, CAKE) y optimiza stack de red
-#   ./cachyos-tuning.sh --nvme          -> Configura planificador Kyber para NVMe y TRIM
+#   ./cachyos-tuning.sh --nvme          -> Configura planificador óptimo ('none') para NVMe y TRIM
 #   ./cachyos-tuning.sh --limits        -> Aplica límites de descriptores (limits.d y systemd)
-#   ./cachyos-tuning.sh --services      -> Configura e inicia Ananicy-CPP, irqbalance, fstrim
+#   ./cachyos-tuning.sh --services      -> Configura e inicia Ananicy-CPP, paccache y fstrim
 #   ./cachyos-tuning.sh --gnome         -> Optimiza Mutter Wayland, Triple Pantalla y Tracker
 #   ./cachyos-tuning.sh --tracker-fast  -> Excluye carpetas masivas de desarrollo en Tracker 3
 #   ./cachyos-tuning.sh --help          -> Muestra la ayuda detallada
@@ -104,19 +104,19 @@ ${BOLD}Opciones principales:${NC}
   --no-install           Aplica las configuraciones de kernel, límites y entorno sin descargar paquetes pacman.
   --sysctl               Aplica únicamente la configuración de parámetros de Kernel Sysctl (/etc/sysctl.d/).
   --network              Carga módulos de red (tcp_bbr, sch_cake) y optimiza stack TCP / qdisc.
-  --nvme                 Configura reglas udev para planificador I/O Kyber en SSD NVMe Kioxia y fstrim.
+  --nvme                 Asegura planificador I/O 'none' en SSD NVMe Kioxia (CachyOS óptimo) y fstrim.
   --limits               Aplica límites de descriptores y memoria (limits.d y systemd system/user).
-  --services             Configura e inicia Ananicy-CPP, irqbalance, fstrim y mantenimiento.
+  --services             Configura e inicia Ananicy-CPP, paccache, fstrim y mantenimiento.
   --gnome                Aplica optimizaciones para Mutter Wayland, triple monitor y exclusiones de Tracker 3.
   --tracker-fast         Configura Tracker 3 para excluir masivamente carpetas pesadas de desarrollo.
   --help, -h             Muestra este mensaje de ayuda.
 
 ${BOLD}Optimizaciones incluidas para HP ProBook 455 G10:${NC}
-  1. ${CYAN}CPU Zen 3 (16T):${NC}    Alineación con amd-pstate-epp, ananicy-cpp y balanceo multinúcleo con irqbalance.
-  2. ${CYAN}Memoria 32 GB:${NC}      Swappiness 180 (ZRAM zstd), page-cluster=0, dirty ratios suaves para evitar tirones.
-  3. ${CYAN}NVMe Kioxia 512GB:${NC}  Planificador I/O Kyber de ultra-baja latencia y mantenimiento fstrim.timer.
+  1. ${CYAN}CPU Zen 3 (16T):${NC}    Alineación con amd-pstate-epp y ananicy-cpp (sin irqbalance innecesario en 1 nodo NUMA).
+  2. ${CYAN}Memoria 32 GB:${NC}      Swappiness 150 (ZRAM zstd), page-cluster=0, dirty ratios suaves para evitar tirones.
+  3. ${CYAN}NVMe Kioxia 512GB:${NC}  Planificador I/O 'none' (blk-mq nativo CachyOS) y soporte Btrfs discard=async + fstrim.
   4. ${CYAN}Red BBR + CAKE:${NC}     Carga persistente de módulos tcp_bbr y sch_cake con buffers optimizados.
-  5. ${CYAN}Límites Proceso:${NC}    1M descriptores nofile, memlock ilimitado y recarga en caliente de systemd user/system.
+  5. ${CYAN}Límites Proceso:${NC}    nofile 1024:1048576 (soft seguro, hard 1M), memlock ilimitado y recarga en caliente.
   6. ${CYAN}GNOME / Mutter:${NC}     Espacios de trabajo en triple pantalla, render nítido XWayland 1.0 y exclusión Tracker.
 EOF
 }
@@ -155,7 +155,13 @@ show_status() {
     echo -e "  • Release Kernel:              ${CYAN}${kernel_rel}${NC}"
     echo -e "  • Estado Sched-ext (scx):      ${CYAN}${sched_ext_state}${NC}"
     echo -e "  • Ananicy-CPP (Auto-Nice):     $(systemctl is-active --quiet ananicy-cpp.service 2>/dev/null && echo -e "${GREEN}Activo (Reglas CachyOS)${NC}" || echo -e "${YELLOW}Inactivo${NC}")"
-    echo -e "  • Irqbalance (SMP IRQ 16T):    $(systemctl is-active --quiet irqbalance.service 2>/dev/null && echo -e "${GREEN}Activo${NC}" || echo -e "${YELLOW}Inactivo / No instalado${NC}")"
+    local numa_nodes
+    numa_nodes=$(find /sys/devices/system/node -maxdepth 1 -name 'node[0-9]*' 2>/dev/null | wc -l || echo 1)
+    if [[ "$numa_nodes" -le 1 ]]; then
+        echo -e "  • Irqbalance (NUMA):           $(systemctl is-active --quiet irqbalance.service 2>/dev/null && echo -e "${YELLOW}Activo (opcional en 1 nodo NUMA)${NC}" || echo -e "${GREEN}No necesario (1 nodo NUMA / Zen 3)${NC}")"
+    else
+        echo -e "  • Irqbalance (SMP IRQ):        $(systemctl is-active --quiet irqbalance.service 2>/dev/null && echo -e "${GREEN}Activo${NC}" || echo -e "${YELLOW}Inactivo / No instalado${NC}")"
+    fi
 
     # 3. Memoria, ZRAM y Almacenamiento NVMe
     local zram_info nvme_sched
@@ -260,8 +266,8 @@ fs.file-max = 2097152
 # 2. Memoria Virtual y Mapas (Gaming Proton, LLVM, Chromium, Java)
 vm.max_map_count = 16777216
 
-# 3. ZRAM Swappiness agresivo y ultra-baja latencia
-vm.swappiness = 180
+# 3. ZRAM Swappiness optimizado y ultra-baja latencia (alineado con CachyOS)
+vm.swappiness = 150
 vm.watermark_boost_factor = 0
 vm.watermark_scale_factor = 125
 vm.page-cluster = 0
@@ -274,8 +280,8 @@ vm.dirty_ratio = 6
 vm.dirty_expire_centisecs = 3000
 vm.dirty_writeback_centisecs = 500
 
-# 5. Compactación proactiva y HugePages suaves
-vm.compaction_proactiveness = 20
+# 5. Evitar micro-tirones de compactación proactiva en escritorio (valor CachyOS = 0)
+vm.compaction_proactiveness = 0
 
 # 6. Planificación CPU y Latencia
 kernel.nmi_watchdog = 0
@@ -305,30 +311,42 @@ EOF
 }
 
 # ------------------------------------------------------------------------------
-# 7. NVME STORAGE & PLANIFICADOR I/O (Kyber + fstrim)
+# 7. NVME STORAGE & PLANIFICADOR I/O (CachyOS blk-mq 'none' + fstrim)
 # ------------------------------------------------------------------------------
 apply_nvme_tuning() {
     log_section "Configurando Planificador I/O para SSD NVMe Kioxia KBG50ZNV512G"
 
-    log_info "Instalando regla udev para planificador Kyber en discos NVMe..."
+    # CachyOS incluye /usr/lib/udev/rules.d/60-ioschedulers.rules (NVMe=none, SATA SSD=mq-deadline, HDD=bfq).
+    # En NVMe DRAM-less (Kioxia BG5) sobre Linux blk-mq, 'none' ofrece la menor latencia y overhead de CPU.
+    if [[ -f /etc/udev/rules.d/60-cachyos-nvme.rules ]]; then
+        log_info "Actualizando /etc/udev/rules.d/60-cachyos-nvme.rules para alinear con CachyOS (NVMe='none')..."
+    else
+        log_info "Instalando regla udev alineada con CachyOS (NVMe='none', SATA SSD='mq-deadline')..."
+    fi
     $SUDO tee /etc/udev/rules.d/60-cachyos-nvme.rules > /dev/null << 'EOF'
-# Planificador I/O Kyber de ultra-baja latencia para dispositivos NVMe de alta velocidad
-ACTION=="add|change", KERNEL=="nvme[0-9]*n[0-9]*", ATTR{queue/scheduler}="kyber"
+# Planificador I/O óptimo para dispositivos NVMe blk-mq (Kioxia BG5): 'none' (menor latencia y CPU)
+ACTION=="add|change", KERNEL=="nvme[0-9]*n[0-9]*", ATTR{queue/rotational}=="0", ATTR{queue/scheduler}="none"
 
-# Dispositivos SATA SSD / no rotacionales
-ACTION=="add|change", KERNEL=="sd[a-z]", ATTR{queue/rotational}=="0", ATTR{queue/scheduler}="bfq"
+# Dispositivos SATA SSD / eMMC no rotacionales
+ACTION=="add|change", KERNEL=="sd[a-z]*|mmcblk[0-9]*", ATTR{queue/rotational}=="0", ATTR{queue/scheduler}="mq-deadline"
+
+# Discos mecánicos rotacionales (HDD)
+ACTION=="add|change", KERNEL=="sd[a-z]*", ATTR{queue/rotational}=="1", ATTR{queue/scheduler}="bfq"
 EOF
 
     $SUDO udevadm control --reload-rules 2>/dev/null || true
     $SUDO udevadm trigger --subsystem-match=block 2>/dev/null || true
 
     # Activar temporizador de descarte periódico de bloques (TRIM) para NVMe
+    if grep -q "discard=async" /proc/mounts 2>/dev/null; then
+        log_ok "Btrfs discard=async ya activo en el montaje NVMe."
+    fi
     if systemctl list-unit-files fstrim.timer &>/dev/null; then
         $SUDO systemctl enable --now fstrim.timer 2>/dev/null || true
         log_ok "fstrim.timer habilitado para mantenimiento semanal del SSD NVMe Kioxia."
     fi
 
-    log_ok "Reglas de planificador I/O Kyber aplicadas a dispositivos de bloque."
+    log_ok "Reglas de planificador I/O óptimas (NVMe=none) aplicadas a dispositivos de bloque."
 }
 
 # ------------------------------------------------------------------------------
@@ -340,7 +358,8 @@ apply_limits_tuning() {
     log_info "Configurando /etc/security/limits.d/99-dev-limits.conf..."
     $SUDO tee /etc/security/limits.d/99-dev-limits.conf > /dev/null << 'EOF'
 # Límites ampliados para compilación masiva, IDEs, bases de datos y gaming
-*          soft    nofile     524288
+# Nota: mantener límite soft moderado evita lentitud/errores en apps legacy que iteran RLIMIT_NOFILE
+*          soft    nofile     65536
 *          hard    nofile     1048576
 *          soft    memlock    unlimited
 *          hard    memlock    unlimited
@@ -353,7 +372,7 @@ EOF
 
     $SUDO tee /etc/systemd/system.conf.d/99-limits.conf > /dev/null << 'EOF'
 [Manager]
-DefaultLimitNOFILE=1048576:1048576
+DefaultLimitNOFILE=1024:1048576
 DefaultLimitMEMLOCK=infinity
 DefaultLimitNPROC=512000
 DefaultTasksMax=infinity
@@ -361,7 +380,7 @@ EOF
 
     $SUDO tee /etc/systemd/user.conf.d/99-limits.conf > /dev/null << 'EOF'
 [Manager]
-DefaultLimitNOFILE=1048576:1048576
+DefaultLimitNOFILE=1024:1048576
 DefaultLimitMEMLOCK=infinity
 DefaultLimitNPROC=512000
 DefaultTasksMax=infinity
@@ -404,15 +423,20 @@ apply_cachyos_services() {
         log_ok "Servicio ananicy-cpp activo con reglas de auto-nice optimizadas para CachyOS."
     fi
 
-    # 2. Irqbalance para los 16 hilos del AMD Ryzen 7 7730U
-    if ! pacman -Q irqbalance &>/dev/null; then
-        log_info "Instalando irqbalance para distribución SMP en los 16 hilos Zen 3..."
-        $SUDO pacman -S --needed --noconfirm irqbalance 2>/dev/null || true
-    fi
-
-    if systemctl list-unit-files irqbalance.service &>/dev/null; then
-        $SUDO systemctl enable --now irqbalance.service 2>/dev/null || true
-        log_ok "Servicio irqbalance habilitado y activo."
+    # 2. Irqbalance solo en sistemas multi-NUMA (en Ryzen 7 7730U con 1 nodo NUMA es innecesario)
+    local numa_nodes
+    numa_nodes=$(find /sys/devices/system/node -maxdepth 1 -name 'node[0-9]*' 2>/dev/null | wc -l || echo 1)
+    if [[ "$numa_nodes" -gt 1 ]]; then
+        if ! pacman -Q irqbalance &>/dev/null; then
+            log_info "Sistema multi-NUMA ($numa_nodes nodos) detectado: instalando irqbalance..."
+            $SUDO pacman -S --needed --noconfirm irqbalance 2>/dev/null || true
+        fi
+        if systemctl list-unit-files irqbalance.service &>/dev/null; then
+            $SUDO systemctl enable --now irqbalance.service 2>/dev/null || true
+            log_ok "Servicio irqbalance habilitado y activo."
+        fi
+    else
+        log_ok "Sistema de 1 nodo NUMA (AMD Ryzen 7 7730U Zen 3): omitiendo irqbalance para evitar latencia de migración IRQ."
     fi
 
     # 3. UKSMD si está disponible
@@ -545,7 +569,6 @@ case "${1:-}" in
         ;;
     --no-install)
         log_section "Aplicando Optimizaciones CachyOS [Modo Sin Descargas Pacman]"
-        apply_network_tuning
         apply_sysctl_tuning
         apply_nvme_tuning
         apply_limits_tuning
@@ -555,7 +578,6 @@ case "${1:-}" in
         ;;
     "")
         log_section "Iniciando Optimización Integral - CachyOS Workstation (HP ProBook 455 G10)"
-        apply_network_tuning
         apply_sysctl_tuning
         apply_nvme_tuning
         apply_limits_tuning

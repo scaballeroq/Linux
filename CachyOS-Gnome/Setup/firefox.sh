@@ -7,7 +7,7 @@
 # Características:
 #   - Instalación del paquete nativo Firefox desde repositorios oficiales de CachyOS / Arch.
 #   - Paquete de idioma en español (firefox-i18n-es-es).
-#   - Decodificación por hardware nativa VA-API (libva-mesa-driver, ffmpeg).
+#   - Decodificación por hardware nativa VA-API (integrada en mesa, ffmpeg).
 #   - Aceleración por hardware VA-API (Mesa radeonsi) y WebRender GPU activo.
 #   - Políticas empresariales (/etc/firefox/policies/policies.json) para privacidad y Wayland.
 #   - Variables de entorno de sesión (~/.config/environment.d/90-firefox-wayland.conf).
@@ -56,7 +56,7 @@ show_help() {
 ${BOLD}🦊 Instalador y Optimizador de Mozilla Firefox - CachyOS Workstation (GNOME Wayland)${NC}
 
 Instala Firefox nativo mediante Pacman junto con el soporte de decodificación por
-hardware VA-API (${BOLD}ffmpeg${NC}, ${BOLD}libva-mesa-driver${NC}, ${BOLD}libva-utils${NC}),
+hardware VA-API (${BOLD}ffmpeg${NC}, ${BOLD}mesa${NC}, ${BOLD}libva-utils${NC}),
 y despliega políticas empresariales (${BOLD}/etc/firefox/policies/policies.json${NC}) para
 activar aceleración GPU en Wayland, XDG Portals y desactivar telemetría.
 
@@ -89,7 +89,7 @@ show_status() {
         echo -e "  • Binario Firefox:           ${RED}No instalado${NC}"
     fi
 
-    for pkg in firefox firefox-i18n-es-es ffmpeg libva-mesa-driver libva-utils; do
+    for pkg in firefox firefox-i18n-es-es ffmpeg mesa vulkan-radeon libva-utils; do
         if is_pkg_installed "$pkg"; then
             echo -e "  • $(printf '%-26s' "$pkg"): ${GREEN}Instalado${NC}"
         else

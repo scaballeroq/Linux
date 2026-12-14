@@ -252,7 +252,7 @@ install_and_enable() {
     echo "📱 CONFIGURANDO GSCONNECT Y CORTAFUEGOS (CACHYOS WORKSTATION)"
     echo "================================================================="
 
-    # 1. Comprobar paquetes faltantes
+    # 1. Comprobar paquetes faltantes (incluyendo extensión GSConnect desde Chaotic-AUR/Pacman)
     local to_install=()
     for pkg in openssl ca-certificates firewalld sshfs; do
         if ! pacman -Q "$pkg" &>/dev/null; then
@@ -260,11 +260,29 @@ install_and_enable() {
         fi
     done
 
+    if [ ! -d "/usr/share/gnome-shell/extensions/$GSCONNECT_UUID" ] && [ ! -d "$USER_HOME/.local/share/gnome-shell/extensions/$GSCONNECT_UUID" ]; then
+        if pacman -Si gnome-shell-extension-gsconnect &>/dev/null; then
+            to_install+=("gnome-shell-extension-gsconnect")
+        fi
+    fi
+
     if [ ${#to_install[@]} -gt 0 ]; then
         echo "📦 Instalando paquetes requeridos con pacman: ${to_install[*]}..."
-        $SUDO pacman -S --needed --noconfirm "${to_install[@]}" 2>/dev/null || true
+        $SUDO pacman -S --needed --noconfirm "${to_install[@]}" 2>/dev/null || {
+            for p in "${to_install[@]}"; do
+                $SUDO pacman -S --needed --noconfirm "$p" 2>/dev/null || true
+            done
+        }
     else
         echo "✅ Paquetes del sistema ya instalados."
+    fi
+
+    # Fallback vía paru si la extensión no estaba en Chaotic-AUR
+    if [ ! -d "/usr/share/gnome-shell/extensions/$GSCONNECT_UUID" ] && [ ! -d "$USER_HOME/.local/share/gnome-shell/extensions/$GSCONNECT_UUID" ]; then
+        if command -v paru &>/dev/null; then
+            echo "📦 Instalando gnome-shell-extension-gsconnect vía paru..."
+            run_as_user paru -S --needed --noconfirm gnome-shell-extension-gsconnect 2>/dev/null || true
+        fi
     fi
 
     # 2. Configurar Firewalld

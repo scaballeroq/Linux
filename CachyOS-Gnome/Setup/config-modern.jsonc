@@ -30,7 +30,7 @@
         "separator",
         {
             "type": "os",
-            "key": " Distro"
+            "key": " Distro"
         },
         {
             "type": "kernel",

@@ -223,7 +223,7 @@ kitty:
 
 # Aplica configuración de Kitty sin reinstalar
 kitty-config:
-    ./Setup/kitty.sh --config-only
+    ./Setup/kitty.sh --config
 
 # Estado de la terminal Kitty
 kitty-status:
@@ -243,7 +243,7 @@ ptyxis:
 
 # Aplica la paleta Catppuccin Mocha a Ptyxis
 ptyxis-theme:
-    ./Setup/ptyxis.sh --theme-only
+    ./Setup/ptyxis.sh --config
 
 # Estado de la terminal Ptyxis
 ptyxis-status:
@@ -293,9 +293,13 @@ multimedia-status:
 yt-dlp:
     ./Setup/yt-dlp-setup.sh
 
-# Instala el perfil estándar de aplicaciones Flatpak desde Flathub
+# Configura Flathub, runtimes de tema (adw-gtk3) y overrides Wayland/AMD (sin apps)
 flatpak:
     ./Setup/flatpak.sh
+
+# Instala el perfil estándar de aplicaciones Flatpak desde Flathub
+flatpak-apps:
+    ./Setup/flatpak.sh --default
 
 # Instala el catálogo completo de aplicaciones Flatpak
 flatpak-all:
@@ -378,14 +382,12 @@ rust:
 rust-status:
     ./ProgrammingLanguages/rust.sh --status
 
-# Instala los entornos de programación (Python + uv, Node.js, Rust, Java, .NET, Angular)
+# Instala los entornos de programación (Python + uv, Node.js, Rust, Java)
 languages:
     ./ProgrammingLanguages/python.sh
     ./ProgrammingLanguages/nodejs.sh
     ./ProgrammingLanguages/rust.sh
     ./ProgrammingLanguages/java.sh
-    ./ProgrammingLanguages/dotnet.sh
-    ./ProgrammingLanguages/angular.sh
 
 # Instala la suite de IDEs (Google Antigravity Desktop, CLI, IDE Engine y OpenCode)
 ide:

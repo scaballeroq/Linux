@@ -57,7 +57,8 @@ Uso:
   $0 [OPCIÓN]
 
 Opciones:
-  (sin argumentos)    Verifica dependencias, activa servicio fprintd y habilita PAM.
+  (sin argumentos)    Verifica sensor biométrico; si existe, instala fprintd y habilita PAM.
+  --force             Instala fprintd y configura PAM aunque no se detecte sensor USB.
   --status, -s        Muestra diagnóstico del lector biométrico, fprintd, PAM y huellas registradas.
   --enroll [DEDO]     Registra una nueva huella dactilar (por defecto: right-index-finger).
   --verify            Verifica una huella dactilar previamente registrada en el sensor.
@@ -127,9 +128,21 @@ delete_fingers() {
 }
 
 setup_system() {
+    local force_install="${1:-false}"
     echo "================================================================="
     echo "👆 CONFIGURANDO SOPORTE DE HUELLA DACTILAR EN CACHYOS"
     echo "================================================================="
+
+    local reader
+    reader=$(lsusb 2>/dev/null | grep -iE 'fingerprint|synaptics|elan|goodix|broadcom|authentec|validity|focaltech' || echo "")
+    if [ -z "$reader" ] && [ "$force_install" != "true" ]; then
+        echo -e "${YELLOW}⚠️  No se detectó ningún lector biométrico de huellas en este equipo.${NC}"
+        echo -e "${CYAN}ℹ️  Se omite la instalación de fprintd y la modificación de /etc/pam.d/system-auth${NC}"
+        echo -e "${CYAN}    para evitar retardos innecesarios en sudo/login.${NC}"
+        echo -e "💡 Si deseas forzar la configuración igualmente, ejecuta: ${BOLD}$0 --force${NC}"
+        echo "================================================================="
+        return 0
+    fi
 
     if ! pacman -Q fprintd &>/dev/null; then
         echo "📦 Instalando paquete fprintd con pacman..."
@@ -162,6 +175,10 @@ case "${1:-}" in
         show_status
         exit 0
         ;;
+    --force|-f)
+        setup_system true
+        exit 0
+        ;;
     --enroll)
         enroll_finger "${2:-right-index-finger}"
         exit 0
@@ -179,7 +196,7 @@ case "${1:-}" in
         exit 0
         ;;
     "")
-        setup_system
+        setup_system false
         exit 0
         ;;
     *)

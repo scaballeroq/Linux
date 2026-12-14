@@ -113,11 +113,17 @@ show_status() {
 
     # 2. UFW (Prohibido por la política del monorepo)
     local ufw_state ufw_masked="no"
-    ufw_state=$(systemctl is-active ufw 2>/dev/null || echo "inactivo")
+    ufw_state=$(systemctl is-active ufw 2>/dev/null || echo "inactive")
     if [[ "$(systemctl is-enabled ufw 2>/dev/null || true)" == "masked" ]]; then
         ufw_masked="sí"
     fi
-    echo -e "  • Estado de UFW (prohibido): ${GREEN}✅ Inactivo${NC} $([[ "$ufw_masked" == "sí" ]] && echo -e "${GREEN}[Enmascarado/Masked]${NC}" || echo -e "${YELLOW}[No enmascarado]${NC}")"
+    if [[ "$ufw_state" == "active" ]]; then
+        echo -e "  • Estado de UFW (prohibido): ${RED}❌ Activo (ejecuta $0 para migrar a Firewalld)${NC}"
+    elif pacman -Q ufw &>/dev/null; then
+        echo -e "  • Estado de UFW (prohibido): ${GREEN}✅ Inactivo${NC} $([[ "$ufw_masked" == "sí" ]] && echo -e "${GREEN}[Enmascarado/Masked]${NC}" || echo -e "${YELLOW}[Instalado pero no enmascarado]${NC}")"
+    else
+        echo -e "  • Estado de UFW (prohibido): ${GREEN}✅ No instalado / Inactivo${NC} $([[ "$ufw_masked" == "sí" ]] && echo -e "${GREEN}[Enmascarado/Masked]${NC}" || echo "")"
+    fi
 
     # 3. Zonas y Servicios de Firewalld (sin invocar sudo)
     if [[ "$fw_active" == "activo" ]]; then
@@ -231,9 +237,9 @@ manage_cockpit_port() {
 while [[ $# -gt 0 ]]; do
     case "$1" in
         -s|--status)     ACTION="status"; shift ;;
-        -d|--dev-ports)  DEV_PORTS_ACTION="open"; shift ;;
-        --close-dev)     DEV_PORTS_ACTION="close"; shift ;;
-        --cockpit)       COCKPIT_ACTION=true; shift ;;
+        -d|--dev-ports)  ACTION="dev-only"; DEV_PORTS_ACTION="open"; shift ;;
+        --close-dev)     ACTION="dev-only"; DEV_PORTS_ACTION="close"; shift ;;
+        --cockpit)       ACTION="cockpit-only"; COCKPIT_ACTION=true; shift ;;
         -h|--help)       show_help; exit 0 ;;
         *) log_err "Opción desconocida: $1"; show_help; exit 1 ;;
     esac
@@ -244,15 +250,22 @@ if [[ "$ACTION" == "status" ]]; then
     exit 0
 fi
 
-if [[ "$DEV_PORTS_ACTION" == "close" ]]; then
+if [[ "$ACTION" == "dev-only" && "$DEV_PORTS_ACTION" == "close" ]]; then
     manage_dev_ports "close"
     echo ""
     show_status
     exit 0
 fi
 
-if [[ "$DEV_PORTS_ACTION" == "open" && "$ACTION" != "apply" ]]; then
+if [[ "$ACTION" == "dev-only" && "$DEV_PORTS_ACTION" == "open" ]]; then
     manage_dev_ports "open"
+    echo ""
+    show_status
+    exit 0
+fi
+
+if [[ "$ACTION" == "cockpit-only" && "$COCKPIT_ACTION" == true ]]; then
+    manage_cockpit_port
     echo ""
     show_status
     exit 0

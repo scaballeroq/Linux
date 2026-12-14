@@ -8,7 +8,7 @@
 #   - Activa repositorio [multilib] oficial en /etc/pacman.conf.
 #   - Instala Steam nativo, GameMode, MangoHud y controladores Vulkan 32-bit (lib32-vulkan-radeon).
 #   - Activa aceleración HW y librerías 32-bit para compatibilidad total con Proton.
-#   - Instala la capa de compatibilidad Proton-GE vía Flathub o AUR de forma desacoplada.
+#   - Instala capas Proton optimizadas para Steam nativo en CachyOS (proton-cachyos-slr, protonup-qt).
 #   - Diagnóstico integral (--status) y ayuda interactiva (--help).
 # ==============================================================================
 
@@ -49,7 +49,7 @@ Uso:
 
 Opciones:
   (sin argumentos)    Activa multilib, instala Steam nativo, drivers 32-bit
-                      (lib32-vulkan-radeon, lib32-mesa), GameMode, MangoHud y Proton-GE.
+                      (lib32-vulkan-radeon, lib32-mesa), GameMode, MangoHud y Proton-CachyOS.
   --status, -s        Muestra el estado de instalación de Steam, drivers 32-bit y optimizadores.
   --help, -h          Muestra este mensaje de ayuda.
 EOF
@@ -66,7 +66,8 @@ show_status() {
     echo -e "• Vulkan Radeon 64-bit:     $(if is_pkg_installed vulkan-radeon; then echo -e "${GREEN}✅ vulkan-radeon${NC}"; else echo -e "${RED}❌ No instalado${NC}"; fi)"
     echo -e "• Vulkan Radeon 32-bit:     $(if is_pkg_installed lib32-vulkan-radeon; then echo -e "${GREEN}✅ lib32-vulkan-radeon${NC}"; else echo -e "${YELLOW}⚠️ No instalado (necesario para títulos 32-bit)${NC}"; fi)"
     echo -e "• Mesa 32-bit:              $(if is_pkg_installed lib32-mesa; then echo -e "${GREEN}✅ lib32-mesa${NC}"; else echo -e "${YELLOW}⚠️ No instalado${NC}"; fi)"
-    echo -e "• Proton-GE (Flathub):      $(if flatpak list 2>/dev/null | grep -qi "Proton-GE"; then echo -e "${GREEN}✅ Instalado${NC}"; else echo -e "${YELLOW}ℹ️ No instalado${NC}"; fi)"
+    echo -e "• Proton-CachyOS (SLR):     $(if is_pkg_installed proton-cachyos-slr; then echo -e "${GREEN}✅ Instalado (nativo CachyOS)${NC}"; else echo -e "${YELLOW}ℹ️ No instalado${NC}"; fi)"
+    echo -e "• ProtonUp-Qt:              $(if is_pkg_installed protonup-qt || command -v protonup-qt &>/dev/null; then echo -e "${GREEN}✅ Instalado${NC}"; else echo -e "${YELLOW}ℹ️ No instalado${NC}"; fi)"
     echo -e "${BOLD}======================================================================${NC}"
 }
 
@@ -89,12 +90,12 @@ echo -e "${BOLD}================================================================
 if ! grep -q "^\[multilib\]" /etc/pacman.conf 2>/dev/null; then
     log_info "Habilitando repositorio [multilib] en /etc/pacman.conf..."
     $SUDO sed -i "/\[multilib\]/,/Include/"'s/^#//' /etc/pacman.conf 2>/dev/null || true
-    $SUDO pacman -Sy
+    $SUDO pacman -Syu --noconfirm
     log_ok "Repositorio [multilib] habilitado."
 fi
 
-# 2. Instalar Steam, GameMode, MangoHud y librerías 32-bit
-log_info "Instalando Steam nativo, GameMode, MangoHud y controladores AMD Radeon 32-bit..."
+# 2. Instalar Steam, GameMode, MangoHud, Proton-CachyOS y librerías 32-bit
+log_info "Instalando Steam nativo, GameMode, MangoHud, Proton-CachyOS y controladores AMD Radeon 32-bit..."
 STEAM_PKGS=(
     steam
     gamemode
@@ -105,16 +106,15 @@ STEAM_PKGS=(
     lib32-vulkan-radeon
     mesa
     lib32-mesa
+    proton-cachyos-slr
+    protonup-qt
 )
 
-$SUDO pacman -S --needed --noconfirm "${STEAM_PKGS[@]}" 2>/dev/null || true
-
-# 3. Configurar compatibilidad Proton-GE vía Flatpak
-log_info "Configurando herramientas de compatibilidad Proton-GE..."
-if command -v flatpak &>/dev/null; then
-    flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo 2>/dev/null || true
-    flatpak install --user -y flathub com.valvesoftware.Steam.CompatibilityTool.Proton-GE 2>/dev/null || true
-fi
+$SUDO pacman -S --needed --noconfirm "${STEAM_PKGS[@]}" 2>/dev/null || {
+    for p in "${STEAM_PKGS[@]}"; do
+        $SUDO pacman -S --needed --noconfirm "$p" 2>/dev/null || true
+    done
+}
 
 log_ok "Steam y herramientas Gaming configuradas con éxito."
 echo ""

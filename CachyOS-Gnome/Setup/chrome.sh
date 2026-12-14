@@ -83,7 +83,7 @@ ensure_chaotic_aur() {
 
     if [ -f "/etc/pacman.d/chaotic-mirrorlist" ] && ! grep -q "^\[chaotic-aur\]" "$PACMAN_CONF"; then
         echo -e "\n[chaotic-aur]\nInclude = /etc/pacman.d/chaotic-mirrorlist" | $SUDO tee -a "$PACMAN_CONF" >/dev/null
-        $SUDO pacman -Sy
+        $SUDO pacman -Syu --noconfirm
         echo -e "${GREEN}✔ Repositorio [chaotic-aur] configurado y sincronizado.${NC}"
     fi
 }
@@ -163,8 +163,8 @@ show_status() {
     fi
 
     echo -n "• Acelerador VA-API (Mesa):   "
-    if pacman -Q libva-mesa-driver >/dev/null 2>&1; then
-        echo -e "${GREEN}✔ Presente (libva-mesa-driver)${NC}"
+    if pacman -T libva-mesa-driver >/dev/null 2>&1 || pacman -Q mesa >/dev/null 2>&1; then
+        echo -e "${GREEN}✔ Presente (integrado en mesa)${NC}"
     else
         echo -e "${YELLOW}✘ Ausente (recomendado para decodificación por hardware)${NC}"
     fi
@@ -185,7 +185,7 @@ configure_flags() {
 # Google Chrome Flags - Optimizado para CachyOS GNOME Wayland
 # Hardware: AMD Ryzen 7 7730U / AMD Radeon Vega 8 (VA-API / Vulkan)
 --ozone-platform-hint=auto
---enable-features=VaapiVideoDecodeLinuxGL,VaapiVideoEncoderLinuxGL,OverlayScrollbar
+--enable-features=AcceleratedVideoDecodeLinuxGL,AcceleratedVideoDecodeLinuxZeroCopyGL,AcceleratedVideoEncoder,VaapiVideoDecodeLinuxGL,OverlayScrollbar
 --enable-gpu-rasterization
 --enable-zero-copy
 --ignore-gpu-blocklist

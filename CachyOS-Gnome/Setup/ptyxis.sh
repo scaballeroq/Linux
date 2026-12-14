@@ -114,12 +114,12 @@ show_status() {
         echo -e "  • Paquete ptyxis:            ${RED}No instalado${NC}"
     fi
 
-    if pacman -Q python-nautilus &>/dev/null; then
+    if pacman -Q nautilus-python &>/dev/null; then
         local np_ver
-        np_ver=$(pacman -Q python-nautilus 2>/dev/null | awk '{print $2}' || echo "OK")
-        echo -e "  • Paquete python-nautilus:   ${GREEN}Instalado (${np_ver})${NC}"
+        np_ver=$(pacman -Q nautilus-python 2>/dev/null | awk '{print $2}' || echo "OK")
+        echo -e "  • Paquete nautilus-python:   ${GREEN}Instalado (${np_ver})${NC}"
     else
-        echo -e "  • Paquete python-nautilus:   ${YELLOW}No instalado${NC}"
+        echo -e "  • Paquete nautilus-python:   ${YELLOW}No instalado${NC}"
     fi
 
     if pacman -Q wl-clipboard &>/dev/null; then
@@ -318,7 +318,7 @@ fi
 if [[ "$DO_INSTALL" == true ]]; then
     PKGS_TO_INSTALL=()
     pacman -Q ptyxis &>/dev/null || PKGS_TO_INSTALL+=(ptyxis)
-    pacman -Q python-nautilus &>/dev/null || PKGS_TO_INSTALL+=(python-nautilus)
+    pacman -Q nautilus-python &>/dev/null || PKGS_TO_INSTALL+=(nautilus-python)
     pacman -Q wl-clipboard &>/dev/null || PKGS_TO_INSTALL+=(wl-clipboard)
 
     if [[ ${#PKGS_TO_INSTALL[@]} -gt 0 ]]; then
@@ -330,7 +330,7 @@ if [[ "$DO_INSTALL" == true ]]; then
         fi
         log_ok "Paquetes instalados correctamente."
     else
-        log_ok "Ptyxis, python-nautilus y wl-clipboard ya están instalados."
+        log_ok "Ptyxis, nautilus-python y wl-clipboard ya están instalados."
     fi
 fi
 

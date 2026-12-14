@@ -35,6 +35,7 @@ run_as_user() {
 }
 
 CLI_TOOLS=(
+    just
     eza
     bat
     fzf
@@ -291,8 +292,6 @@ fi
 # 4. Enlazar scripts de Bash.Setup a ~/.bashrc.d (y ~/.zshrc.d)
 echo "🔗 [4/4] Sincronizando scripts modulares desde Bash.Setup/..."
 if [ -d "$BASH_SETUP_DIR" ]; then
-    run_as_user rm -f "$BASHRC_D/gnome_settings.sh" 2>/dev/null || true
-    [ -d "$ZSHRC_D" ] && run_as_user rm -f "$ZSHRC_D/gnome_settings.sh" 2>/dev/null || true
     run_as_user find -L "$BASHRC_D" -maxdepth 1 -type l -exec rm -f {} + 2>/dev/null || true
     [ -d "$ZSHRC_D" ] && run_as_user find -L "$ZSHRC_D" -maxdepth 1 -type l -exec rm -f {} + 2>/dev/null || true
 

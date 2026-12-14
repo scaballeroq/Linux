@@ -169,15 +169,14 @@ show_status() {
     fi
 
     echo ""
-    echo -e "${BOLD}⚠️  Detección de Paquetes Heredados / Conflictos:${NC}"
-    if rpm -q antigravity &>/dev/null; then
-        local legacy_ver
-        legacy_ver=$(rpm -q --qf '%{VERSION}-%{RELEASE}' antigravity 2>/dev/null || echo "desconocida")
-        echo -e "  • Paquete RPM heredado: ${RED}⚠️  Detectado (v$legacy_ver)${NC}"
-        echo -e "    ${YELLOW}↳ Puede generar conflictos con la instalación v2.0.${NC}"
-        echo -e "    ${YELLOW}↳ Desinstalar con: ${BOLD}sudo $DNF_CMD remove -y antigravity${NC}"
+    echo -e "${BOLD}📦 Detección de Paquete Nativo de Repositorio (Pacman / CachyOS):${NC}"
+    if pacman -Q antigravity &>/dev/null; then
+        local pkg_ver
+        pkg_ver=$(pacman -Q antigravity 2>/dev/null | awk '{print $2}')
+        echo -e "  • Paquete Pacman (cachyos): ${GREEN}✅ Instalado (v$pkg_ver)${NC}"
+        echo -e "    ${CYAN}↳ Gestionado nativamente vía 'pacman -Syu' desde [cachyos].${NC}"
     else
-        echo -e "  • Paquete RPM heredado: ${GREEN}✅ Limpio (No instalado / Desinstalado)${NC}"
+        echo -e "  • Paquete Pacman (cachyos): ${CYAN}ℹ️ No instalado vía Pacman (disponible en [cachyos])${NC}"
     fi
 
     echo ""

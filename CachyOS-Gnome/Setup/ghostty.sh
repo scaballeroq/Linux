@@ -100,10 +100,10 @@ show_status() {
         echo -e "  • Configuración:             ${YELLOW}No configurada${NC}"
     fi
 
-    if pacman -Q python-nautilus &>/dev/null; then
-        echo -e "  • Paquete python-nautilus:   ${GREEN}Instalado${NC}"
+    if pacman -Q nautilus-python &>/dev/null; then
+        echo -e "  • Paquete nautilus-python:   ${GREEN}Instalado${NC}"
     else
-        echo -e "  • Paquete python-nautilus:   ${YELLOW}No instalado${NC}"
+        echo -e "  • Paquete nautilus-python:   ${YELLOW}No instalado${NC}"
     fi
 
     if [[ -f "/usr/share/nautilus-python/extensions/ghostty.py" ]]; then
@@ -221,7 +221,7 @@ fi
 if [[ "$DO_INSTALL" == true ]]; then
     PKGS_TO_INSTALL=()
     pacman -Q wl-clipboard &>/dev/null || PKGS_TO_INSTALL+=(wl-clipboard)
-    pacman -Q python-nautilus &>/dev/null || PKGS_TO_INSTALL+=(python-nautilus)
+    pacman -Q nautilus-python &>/dev/null || PKGS_TO_INSTALL+=(nautilus-python)
 
     if [[ ${#PKGS_TO_INSTALL[@]} -gt 0 ]]; then
         log_info "Instalando dependencias de integración en CachyOS (Pacman): ${PKGS_TO_INSTALL[*]}..."
@@ -247,8 +247,6 @@ mkdir -p "$GHOSTTY_CONF_DIR"
 cat << EOF > "$GHOSTTY_CONF_FILE"
 # ==============================================================================
 #  Ghostty Configuration - CachyOS Workstation (GNOME Wayland)
-#  Theme: Catppuccin Mocha | Font: JetBrainsMono Nerd Font
-# ==============================================================================
 #  Theme: Catppuccin Mocha | Font: JetBrainsMono Nerd Font
 # ==============================================================================
 
@@ -297,7 +295,7 @@ EOF
 # Limpiar scripts antiguos en submenú para evitar duplicados
 rm -f "$NAUTILUS_SCRIPT_DIR/Abrir en Ghostty" "$NAUTILUS_SCRIPT_DIR/Open in Ghostty" 2>/dev/null || true
 
-# Si el paquete RPM de ghostty ya instala /usr/share/nautilus-python/extensions/ghostty.py,
+# Si el paquete de ghostty ya instala /usr/share/nautilus-python/extensions/ghostty.py,
 # evitamos duplicar la entrada en el menú contextual; de lo contrario, instalamos nuestra extensión.
 if [[ -f "/usr/share/nautilus-python/extensions/ghostty.py" ]]; then
     rm -f "$NAUTILUS_EXT_FILE" 2>/dev/null || true

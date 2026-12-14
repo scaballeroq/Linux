@@ -1,7 +1,7 @@
 # ProgrammingLanguages Sub-Justfile - CachyOS Workstation
 
-# Instalar todos los lenguajes y runtimes
-languages: mise node python rust dotnet java angular
+# Instalar todos los lenguajes y runtimes activos
+languages: mise node python rust java
     @echo "✅ Todos los lenguajes han sido instalados correctamente."
 
 # Gestor de versiones Mise
@@ -32,14 +32,6 @@ rust-status:
 rust-update:
     ./rust.sh --update
 
-# .NET SDK
-dotnet:
-    ./dotnet.sh
-
 # OpenJDK Java LTS
 java:
     ./java.sh
-
-# Angular CLI
-angular:
-    ./angular.sh
