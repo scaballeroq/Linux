@@ -73,8 +73,10 @@ if command -v mise &> /dev/null; then
     eval "$(mise activate bash)"
 fi
 
-# Soporte para GPG en la terminal
-export GPG_TTY=$(tty)
+# Soporte para GPG en la terminal (solo si hay TTY interactiva)
+if [ -t 0 ]; then
+    export GPG_TTY=$(tty)
+fi
 
 # -----------------------------------------------------------------------------
 # 4. VARIOS
@@ -86,6 +88,8 @@ export GPG_TTY=$(tty)
 export UPDATE_ANTIGRAVITY_PATH="/usr/local/bin/update-antigravity"
 export UPDATE_ANTIGRAVITY_IDE_PATH="/usr/local/bin/update-antigravity-ide"
 # =============================================================================
-# MENSAJE DE CARGA
+# MENSAJE DE CARGA (Solo en shells interactivas)
 # =============================================================================
-echo "✅ Variables de entorno aplicadas (PATH, EDITOR, LESS...)"
+if [[ $- == *i* ]]; then
+    echo "✅ Variables de entorno aplicadas (PATH, EDITOR, LESS...)"
+fi

@@ -4,7 +4,7 @@
 set -euo pipefail
 
 # Detectar codename de Debian
-CODENAME=$(grep '^VERSION_CODENAME=' /etc/os-release | cut -d= -f2 || echo "trixie")
+CODENAME=$(grep '^VERSION_CODENAME=' /etc/os-release | cut -d= -f2 || echo "forky")
 
 echo "ℹ️ Instalando yt-dlp y FFMPEG vía APT en Debian Testing ($CODENAME)..."
 sudo apt update

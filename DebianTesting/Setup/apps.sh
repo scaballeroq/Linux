@@ -1,5 +1,5 @@
 #!/bin/bash
-# apps.sh - Instalación de aplicaciones esenciales, desarrollo, multimedia y Flatpak para Debian Testing (Trixie) + GNOME
+# apps.sh - Instalación de aplicaciones esenciales, desarrollo, multimedia y Flatpak para Debian 14 Testing (Forky) + GNOME 51
 # Paquetes depurados y optimizados para entornos modernos con Wayland, PipeWire y Libadwaita
 
 set -euo pipefail

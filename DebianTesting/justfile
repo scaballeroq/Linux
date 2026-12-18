@@ -1,16 +1,16 @@
 # DebianTesting Environment Configuration Justfile
-# (Debian Testing + GNOME)
+# (Debian 14 Testing Forky + GNOME 51 Wayland)
 
 # Instala todo el entorno por defecto (Auto-detección de CPU / Portátil AMD)
-setup-all: post-install workspace fingerprint tuning extensions screensaver plymouth shell security fonts virtualization mise cockpit ides git-setup languages yt-dlp fastfetch gnome ptyxis firefox
+setup-all: post-install workspace fingerprint tuning extensions plymouth shell security fonts virtualization mise cockpit ides git-setup languages yt-dlp fastfetch gnome ptyxis firefox
     echo "🚀 Entorno completo de DebianTesting (Debian Testing + GNOME) configurado. Por favor, reinicia el sistema."
 
 # Perfil completo para Portátil de desarrollo (AMD Ryzen + Huella + Virtualización)
-setup-laptop-amd: post-install-amd workspace fingerprint tuning extensions screensaver plymouth shell security fonts virtualization mise cockpit ides git-setup languages yt-dlp fastfetch gnome ptyxis firefox
+setup-laptop-amd: post-install-amd workspace fingerprint tuning extensions plymouth shell security fonts virtualization mise cockpit ides git-setup languages yt-dlp fastfetch gnome ptyxis firefox
     echo "🚀 Entorno Portátil AMD Ryzen configurado con éxito. Por favor, reinicia el sistema."
 
 # Perfil para Sobremesa Centro Multimedia (Intel Haswell / Media Center - Sin virtualización ni batería)
-setup-media-desktop: post-install-intel workspace tuning extensions screensaver plymouth shell security fonts gnome apariencia fastfetch ptyxis firefox kodi
+setup-media-desktop: post-install-intel workspace tuning extensions plymouth shell security fonts gnome apariencia fastfetch ptyxis firefox kodi
     echo "🚀 Entorno Sobremesa Intel Media Center configurado con éxito. Por favor, reinicia el sistema."
 
 # =============================================================================
@@ -49,13 +49,16 @@ printer:
 tuning:
     ./Setup/debian-tuning.sh
 
+# Diagnóstico rápido del entorno (Firewalld, Cockpit, Sysctl/Tuning, GNOME)
+status:
+    ./Setup/seguridad.sh --status
+    ./Setup/cockpit.sh --status
+    ./Setup/debian-tuning.sh --status
+    ./Setup/gnome-settings.sh --status
+
 # Instalación automatizada de conectores y las 11 extensiones de GNOME
 extensions:
     ./Setup/gnome-extensions.sh
-
-# Configuración de salvapantallas 3D/Matrix al bloquear la pantalla
-screensaver:
-    ./Setup/screensaver-setup.sh
 
 # Configuración y activación de Splash Screen visual de arranque (Plymouth: BGRT / Ceratopsian)
 plymouth:
@@ -69,7 +72,7 @@ apps:
 shell:
     ./Setup/shell.sh
 
-# Seguridad para portátil y desarrollo (UFW firewall)
+# Seguridad para portátil y desarrollo (Firewalld + Sysctl Dev)
 security:
     ./Setup/seguridad.sh
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Configuración e Instalación de Ptyxis para Debian Testing (Trixie)
+# Configuración e Instalación de Ptyxis para Debian 14 Testing (Forky)
 # 
 # Este script instala el emulador de terminal Ptyxis, una alternativa moderna 
 # diseñada para GNOME, junto con la extensión "Nautilus Open Any Terminal" 
@@ -15,9 +15,9 @@ echo "==========================================================="
 echo "🚀 Iniciando instalación y configuración estética de Ptyxis en Debian Testing"
 echo "==========================================================="
 
-# 1. Actualizar repositorios e instalar actualizaciones
-echo "ℹ️ [1/7] Actualizando el sistema..."
-sudo apt update && sudo apt upgrade -y
+# 1. Actualizar repositorios
+echo "ℹ️ [1/7] Actualizando índice de paquetes..."
+sudo apt update
 
 # 2. Instalar dependencias necesarias y el paquete ptyxis
 echo "📦 [2/7] Instalando dependencias y Ptyxis..."

@@ -1,6 +1,6 @@
 #!/bin/bash
 # =============================================================================
-# Podman Professional Installation - Debian 13
+# Podman Professional Installation - Debian 14 (Forky)
 # =============================================================================
 # Instala Podman rootless con todas las dependencias necesarias para
 # usar Quadlets (systemd integration).

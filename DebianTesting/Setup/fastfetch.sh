@@ -4,7 +4,7 @@
 set -euo pipefail
 
 echo "ℹ️ Instalando Fastfetch..."
-# Fastfetch está disponible en los repositorios oficiales de Debian 13 Trixie
+# Fastfetch está disponible en los repositorios oficiales de Debian Testing (Forky)
 sudo apt update
 sudo apt install -y fastfetch
 

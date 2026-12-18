@@ -5,7 +5,7 @@ set -euo pipefail
 
 echo "ℹ️ Instalando Neovim y dependencias vía APT..."
 sudo apt update
-sudo apt install -y neovim gcc make g++ ripgrep fd-find xclip wl-copy git
+sudo apt install -y neovim gcc make g++ ripgrep fd-find wl-clipboard git
 
 # Configurar symlink para fd si no existe
 mkdir -p ~/.local/bin

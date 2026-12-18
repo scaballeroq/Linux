@@ -16,7 +16,7 @@ Instala y configura un entorno de edición ultrarrápido y modular en la termina
 
 ```bash
 sudo apt update
-sudo apt install -y neovim gcc make g++ ripgrep fd-find xclip wl-copy git
+sudo apt install -y neovim gcc make g++ ripgrep fd-find wl-clipboard git
 git clone https://github.com/LazyVim/starter "$HOME/.config/nvim"
 rm -rf "$HOME/.config/nvim/.git"
 ```

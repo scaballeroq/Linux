@@ -1,6 +1,6 @@
 # 🔧 DebianTesting: Configuración de Entorno Debian Testing + GNOME
 
-Este repositorio contiene una colección organizada, modular y automatizada de scripts de configuración para sistemas **Debian Testing (Trixie)** con el entorno de escritorio **GNOME** (optimizado para estaciones de trabajo y portátiles de desarrollo).
+Este repositorio contiene una colección organizada, modular y automatizada de scripts de configuración para sistemas **Debian 14 Testing (Forky)** con el entorno de escritorio **GNOME 51 (Wayland)** (optimizado para estaciones de trabajo y portátiles de desarrollo).
 
 ---
 
@@ -13,7 +13,7 @@ El núcleo de la configuración de la terminal Bash:
 - **`aliases.sh`**: Atajos comunes para comandos frecuentemente utilizados y utilidades modernas en Rust (`eza`, `bat`, `duf`, `dust`).
 - **`environment.sh`**: Variables globales que afectan el comportamiento de la shell (`PATH`, `EDITOR`, paginador `less` con colores).
 - **`functions.sh`**: Colección de funciones avanzadas y utilidades multimedia (FFmpeg, ImageMagick, extracción unificada).
-- **`gnome_settings.sh`**: Configuraciones de entorno para GNOME, luz nocturna, temas, reinicio de shell y accesos rápidos a Configuración.
+- **`gnome_settings.sh`**: Aliases rápidos para GNOME Shell (luz nocturna, temas oscuro/claro, listado de extensiones y accesos directos a Configuración).
 - **`history.sh`**: Controla cómo bash recuerda los comandos (sin duplicados, hasta 20k líneas).
 - **`options.sh`**: Configura el comportamiento interno de Bash mediante `shopt` y `bind`.
 - **`podman-functions.sh`**: Funciones para gestión simplificada de contenedores.
@@ -39,10 +39,9 @@ Scripts de configuración del sistema operativo, personalización de GNOME y end
 - **`firefox.sh`**: Instalación de Mozilla Firefox oficial (.deb de Mozilla APT).
 - **`fonts.sh`**: Fuentes tipográficas de desarrollo (JetBrainsMono, FiraCode, CascadiaCode Nerd Fonts).
 - **`mount-workspace.sh`**: Automontaje seguro de la partición de trabajo `/home/caballero/Workspace`.
-- **`seguridad.sh`**: Endurecimiento (hardening) con Firewall UFW para portátil.
+- **`seguridad.sh`**: Endurecimiento (hardening) y red de desarrollo con **Firewalld** (`firewall-cmd`), soporte Podman Rootless, KVM (`virbr0`) y Sysctl.
 - **`shell.sh`**: Herramientas modernas de terminal (`eza`, `bat`, `fzf`, `zoxide`, `ripgrep`, `fd`, `duf`) y Starship prompt.
-- **`screensaver-setup.sh`**: Configuración de salvapantallas 3D/Matrix al bloquear la pantalla en GNOME.
-- **`plymouth-setup.sh`**: Instalación, configuración y selector de Splash Screen visual de arranque (Plymouth: BGRT UEFI OEM, Ceratopsian oficial Debian 13, Spinner y previsualización).
+- **`plymouth-setup.sh`**: Instalación, configuración y selector de Splash Screen visual de arranque (Plymouth: BGRT UEFI OEM, Ceratopsian, Spinner y previsualización).
 - **`yt-dlp-setup.sh`**: Dependencias multimedia (yt-dlp, ffmpeg y motor JS Deno vía mise).
 
 ### 🐳 [Podman](./Podman/)

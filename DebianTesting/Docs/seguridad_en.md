@@ -2,30 +2,33 @@
 sidebar_position: 1
 ---
 
-# Security Configuration on Debian 13
+# Security Configuration on Debian Testing
 
-This guide details the security hardening process tailored for a developer laptop running KVM and Podman, as automated in [`Setup/seguridad.sh`](file:///home/caballero/Proyectos/Linux/Debian/Setup/seguridad.sh).
+This guide details the security and development network configuration on Debian Testing (GNOME Wayland), as automated in [`Setup/seguridad.sh`](file:///home/caballero/Proyectos/Linux/DebianTesting/Setup/seguridad.sh).
 
 ---
 
-## 1. Firewall (UFW) & KVM/Podman Routing
- 
-Configures UFW tailored for developer laptops without breaking KVM virtual machines (`virbr0`) or Podman containers:
- 
-1. **Package Installation (UFW & GUFW GUI)**:
+## 1. Firewall (Firewalld) & KVM/Podman Routing
+
+**Firewalld** (`firewall-cmd`) is used as the sole firewall engine, tailored for local development with Podman Rootless and KVM/QEMU:
+
+1. **Install and enable Firewalld**:
    ```bash
    sudo apt update
-   sudo apt install -y ufw gufw
+   sudo apt install -y firewalld
+   sudo systemctl enable --now firewalld
    ```
- 
-2. **KVM & Podman Packet Forwarding Fix**:
-   Sets `DEFAULT_FORWARD_POLICY="ACCEPT"` in `/etc/default/ufw` and allows forwarding on `virbr0`:
+
+2. **Development Services & Zones**:
+   - **Active zone**: Allows `kdeconnect` (compatible with GSConnect on GNOME), `mdns`, `ssh`, and `cockpit` (if installed).
+   - **`trusted` zone**: Includes `podman+`, `cni-podman+` (Podman Rootless), and `virbr0` (KVM/Libvirt NAT bridge), with `masquerade` enabled on the active zone.
+
+3. **Sysctl Parameters (`/etc/sysctl.d/99-development-network.conf`)**:
+   - IPv4/IPv6 packet forwarding (`net.ipv4.ip_forward = 1`, `net.ipv6.conf.all.forwarding = 1`).
+   - Unprivileged ports starting at 80 (`net.ipv4.ip_unprivileged_port_start = 80`).
+   - `user_namespaces` and `ping_group_range` support for Podman Rootless.
+
+4. **Status & Diagnostics**:
    ```bash
-   sudo sed -i 's/^DEFAULT_FORWARD_POLICY=.*/DEFAULT_FORWARD_POLICY="ACCEPT"/' /etc/default/ufw
-   sudo ufw route allow in on virbr0
+   ./Setup/seguridad.sh --status
    ```
- 
-3. **Security Policies**:
-   - `sudo ufw default deny incoming` (Blocks all unsolicited incoming traffic on public Wi-Fi).
-   - `sudo ufw default allow outgoing` (Full outbound Internet connectivity).
-   - Lightweight and battery-friendly (no unnecessary background daemons like Fail2ban).

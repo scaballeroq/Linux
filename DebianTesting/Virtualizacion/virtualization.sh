@@ -1,9 +1,9 @@
 #!/bin/bash
-# virtualization.sh - Instalación y Optimización Avanzada de Virtualización (KVM/QEMU) para Debian 13 (Trixie) con Kernel Custom x86_64-v3
+# virtualization.sh - Instalación y Optimización Avanzada de Virtualización (KVM/QEMU) para Debian 14 (Forky) con Kernel Custom x86_64-v3
 
 set -euo pipefail
 
-echo "🚀 Configurando entorno de virtualización de alto rendimiento (KVM/QEMU) en Debian 13..."
+echo "🚀 Configurando entorno de virtualización de alto rendimiento (KVM/QEMU) en Debian 14 (Forky)..."
 
 TARGET_USER="${SUDO_USER:-$USER}"
 
@@ -22,7 +22,6 @@ sudo apt install -y \
     dmidecode \
     bridge-utils \
     netcat-openbsd \
-    iptables \
     nftables \
     ovmf \
     swtpm \
@@ -92,7 +91,7 @@ fi
 echo "ℹ️ Verificando soporte de hardware KVM..."
 virt-host-validate qemu || echo "⚠️ Advertencia: Revisa que la virtualización VT-x / AMD-V esté habilitada en tu BIOS/UEFI."
 
-# 7. Inicialización de Clave de Secretos (Debian 13 / Trixie)
+# 7. Inicialización de Clave de Secretos (Debian 13+ / Forky)
 echo "ℹ️ Verificando soporte de cifrado de secretos libvirt..."
 sudo mkdir -p /var/lib/libvirt/secrets
 sudo chmod 700 /var/lib/libvirt/secrets
@@ -195,6 +194,6 @@ else
 fi
 
 echo "================================================================="
-echo "✅ Entorno de Virtualización KVM/QEMU para Debian 13 configurado con éxito."
+echo "✅ Entorno de Virtualización KVM/QEMU para Debian 14 (Forky) configurado con éxito."
 echo "💡 Recuerda reiniciar o cerrar sesión para aplicar los cambios de grupo (libvirt, kvm)."
 echo "================================================================="

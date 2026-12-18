@@ -34,7 +34,7 @@ alias chgrp='chgrp --preserve-root'
 
 # 4. GESTIÓN DE PAQUETES (APT)
 alias update='sudo apt update'
-alias upgrade='sudo apt upgrade -y'
+alias upgrade='sudo apt full-upgrade -y'
 alias install='sudo apt install'
 alias remove='sudo apt remove'
 alias search='apt search'
@@ -73,7 +73,7 @@ check-kernel-update() {
     local active_kernel
     active_kernel=$(uname -r)
     local latest_kernel
-    latest_kernel=$(curl -s https://www.kernel.org/releases.json 2>/dev/null | python3 -c "import sys, json; data=json.load(sys.stdin); print(data.get('latest_link', {}).get('version', 'Desconocido'))" 2>/dev/null || echo "Desconocido")
+    latest_kernel=$(curl -fsSL --max-time 5 https://www.kernel.org/releases.json 2>/dev/null | python3 -c "import sys, json; data=json.load(sys.stdin); print(data.get('latest_link', {}).get('version', 'Desconocido'))" 2>/dev/null || echo "Desconocido")
     echo "================================================================="
     echo "🐧 Kernel activo en el sistema:  $active_kernel"
     echo "📌 Última versión en Kernel.org: v$latest_kernel"
@@ -97,4 +97,6 @@ alias vminfo='virsh dominfo'
 alias update-antigravity='sudo "$UPDATE_ANTIGRAVITY_PATH"'
 alias update-antigravity-ide='sudo "$UPDATE_ANTIGRAVITY_IDE_PATH"'
 
-echo "✅ Aliases modernizados cargados (APT, Kernel-Check, Rust tools, Git, Seguridad)"
+if [[ $- == *i* ]]; then
+    echo "✅ Aliases modernizados cargados (APT, Kernel-Check, Rust tools, Git, Seguridad)"
+fi

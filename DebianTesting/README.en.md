@@ -1,6 +1,6 @@
 # 🔧 DebianTesting: Debian Testing + GNOME Environment Configuration
 
-This repository contains an organized, modular, and automated collection of configuration scripts for **Debian Testing (Trixie)** systems with the **GNOME** desktop environment (optimized for workstation PCs and development laptops).
+This repository contains an organized, modular, and automated collection of configuration scripts for **Debian 14 Testing (Forky)** systems with the **GNOME 51 (Wayland)** desktop environment (optimized for workstation PCs and development laptops).
 
 ---
 
@@ -13,7 +13,7 @@ The core of the Bash terminal configuration:
 - **`aliases.sh`**: Common aliases and modern Rust CLI replacements (`eza`, `bat`, `duf`, `dust`).
 - **`environment.sh`**: Global shell variables (`PATH`, `EDITOR`, colored `less` man pages).
 - **`functions.sh`**: Advanced shell functions and multimedia tools (FFmpeg, ImageMagick, unified archive extraction).
-- **`gnome_settings.sh`**: Environment configurations, night light, dark theme toggles, and shortcuts to GNOME Control Center.
+- **`gnome_settings.sh`**: Quick GNOME Shell aliases (night light, dark/light theme toggles, extension list, and shortcuts to GNOME Control Center).
 - **`history.sh`**: Optimized Bash history (no duplicates, up to 20k entries).
 - **`options.sh`**: Bash runtime options (`shopt` and `bind`).
 - **`podman-functions.sh`**: Simplified container management aliases.
@@ -39,10 +39,9 @@ Operating system setup, GNOME personalization, and security hardening:
 - **`firefox.sh`**: Official Mozilla Firefox (.deb from Mozilla APT).
 - **`fonts.sh`**: Developer typography (JetBrainsMono, FiraCode, CascadiaCode Nerd Fonts).
 - **`mount-workspace.sh`**: Safe auto-mounting of `/home/caballero/Workspace`.
-- **`seguridad.sh`**: UFW Firewall hardening for laptop.
+- **`seguridad.sh`**: Security hardening and development networking with **Firewalld** (`firewall-cmd`), Podman Rootless, KVM (`virbr0`), and Sysctl.
 - **`shell.sh`**: Modern CLI utilities (`eza`, `bat`, `fzf`, `zoxide`, `ripgrep`, `fd`, `duf`) and Starship prompt.
-- **`screensaver-setup.sh`**: 3D/Matrix screensaver upon locking GNOME session.
-- **`plymouth-setup.sh`**: Visual boot splash screen installer and theme selector (Plymouth: BGRT UEFI OEM, Debian 13 Ceratopsian, Spinner, and live desktop preview).
+- **`plymouth-setup.sh`**: Visual boot splash screen installer and theme selector (Plymouth: BGRT UEFI OEM, Ceratopsian, Spinner, and live desktop preview).
 - **`yt-dlp-setup.sh`**: Multimedia dependencies (yt-dlp, ffmpeg, and Deno JS engine via mise).
 
 ### 🐳 [Podman](./Podman/)

@@ -1,13 +1,44 @@
 #!/bin/bash
-# post-install-amd.sh - Script de post-instalación para Debian Testing (Trixie) con AMD Ryzen y AMD Graphics
-# (Configurado con ZRAM, Kernel rolling, Microcódigo AMD, Mesa Vulkan/VA-API, PipeWire y Suite GNOME)
+# post-install-amd.sh - Script de post-instalación para Debian 14 Testing (Forky) con AMD Ryzen y AMD Graphics
+# (Configurado con ZRAM, Kernel rolling, Microcódigo AMD, Mesa Vulkan/VA-API, PipeWire y Suite GNOME 51)
 
 set -euo pipefail
+
+show_help() {
+    cat <<EOF
+🚀 Post-Instalación Debian 14 Testing (Forky) + GNOME - AMD Ryzen
+
+Uso:
+  $0 [OPCIÓN]
+
+Opciones:
+  (sin argumentos)  Ejecuta la post-instalación completa para AMD Ryzen y Radeon Graphics.
+  --status, -s      Muestra el estado de ZRAM, kernel, GPU AMD y PipeWire.
+  --help, -h        Muestra este mensaje de ayuda.
+EOF
+}
+
+show_status() {
+    echo "================================================================="
+    echo "🔍 ESTADO DEL SISTEMA - DEBIAN 14 (FORKY) AMD RYZEN"
+    echo "================================================================="
+    echo "• Kernel activo: $(uname -r)"
+    echo "• ZRAM:"
+    zramctl 2>/dev/null || echo "  ⚠️ zramctl no disponible"
+    echo "• PipeWire: $(systemctl --user is-active pipewire 2>/dev/null || echo 'inactivo')"
+    echo "• GNOME Shell: $(gnome-shell --version 2>/dev/null || echo 'no detectado')"
+    echo "================================================================="
+}
+
+case "${1:-}" in
+    --status|-s|status) show_status; exit 0 ;;
+    --help|-h|help) show_help; exit 0 ;;
+esac
 
 # Detectar versión/codename de Debian
 CODENAME=$(grep '^VERSION_CODENAME=' /etc/os-release | cut -d= -f2 || true)
 if [ -z "$CODENAME" ]; then
-    CODENAME=$(lsb_release -sc 2>/dev/null || echo "trixie")
+    CODENAME=$(lsb_release -sc 2>/dev/null || echo "forky")
 fi
 
 echo "================================================================="
@@ -28,9 +59,9 @@ if [ -f /etc/apt/sources.list ]; then
     sudo sed -i -E '/^deb(-src)?[[:space:]]+/ { /main/!b; s/[[:space:]]+(contrib|non-free-firmware|non-free)//g; s/\bmain\b/main contrib non-free non-free-firmware/; }' /etc/apt/sources.list
 fi
 
-echo "ℹ️ Debian Testing ($CODENAME) detectado: Obteniendo paquetes más recientes."
+echo "ℹ️ Debian Testing ($CODENAME) detectado: Aplicando full-upgrade para resolver transiciones."
 sudo apt update
-sudo apt upgrade -y
+sudo apt full-upgrade -y
 
 # 2. Compresión de Memoria ZRAM (Evita bloqueos del sistema al compilar/multitarea)
 echo "ℹ️ Instalando y configurando SWAP comprimida en RAM (ZRAM con ZSTD)..."
@@ -94,7 +125,6 @@ sudo apt install -y \
     gnome-shell \
     gnome-control-center \
     gnome-tweaks \
-    gnome-terminal \
     ptyxis \
     nautilus \
     file-roller \
@@ -105,7 +135,9 @@ sudo apt install -y \
     power-profiles-daemon \
     switcheroo-control \
     ffmpegthumbnailer \
-    evince \
+    papers \
+    loupe \
+    showtime \
     seahorse 2>/dev/null || true
 
 # 8. Integración de Flatpak & Flathub en GNOME Software
@@ -123,13 +155,11 @@ sudo apt install -y \
     htop \
     inxi \
     fuse3 \
-    exfat-fuse \
     exfatprogs \
     vlc \
     gimp \
     gparted \
     7zip \
-    p7zip-full \
     unrar \
     zip \
     unzip \

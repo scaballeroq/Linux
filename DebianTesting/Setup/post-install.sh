@@ -1,5 +1,5 @@
 #!/bin/bash
-# post-install.sh - Despachador y selector inteligente de post-instalación para Debian Testing (Trixie) + GNOME
+# post-install.sh - Despachador y selector inteligente de post-instalación para Debian 14 Testing (Forky) + GNOME
 # Detecta automáticamente la arquitectura de CPU (AMD Ryzen vs Intel Core) o permite selección manual
 
 set -euo pipefail
@@ -8,7 +8,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 show_help() {
     cat <<EOF
-🚀 Despachador de Post-Instalación para Debian Testing (Trixie) + GNOME
+🚀 Despachador de Post-Instalación para Debian 14 Testing (Forky) + GNOME
 
 Uso:
   $0 [OPCIÓN]

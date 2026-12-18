@@ -1,8 +1,39 @@
 #!/bin/bash
-# gnome-extensions.sh - Instalación automatizada y limpia de extensiones de GNOME
-# Combina paquetes oficiales de Debian Testing (APT) y extensions.gnome.org (EGO) con compilación de esquemas GSettings
+# gnome-extensions.sh - Instalación automatizada y limpia de extensiones de GNOME 51
+# Combina paquetes oficiales de Debian 14 Testing (APT) y extensions.gnome.org (EGO) con compilación de esquemas GSettings
 
 set -euo pipefail
+
+show_help() {
+    cat <<EOF
+🧩 Gestor de Extensiones de GNOME Shell 51 - Debian 14 Testing (Forky)
+
+Uso:
+  $0 [OPCIÓN]
+
+Opciones:
+  (sin argumentos)  Instala conectores, extensiones APT, extensiones EGO y las habilita.
+  --status, -s      Lista las extensiones habilitadas actualmente.
+  --help, -h        Muestra este mensaje de ayuda.
+EOF
+}
+
+show_status() {
+    echo "================================================================="
+    echo "🔍 EXTENSIONES DE GNOME SHELL HABILITADAS"
+    echo "================================================================="
+    if command -v gnome-extensions &>/dev/null; then
+        gnome-extensions list --enabled 2>/dev/null || echo "⚠️ No se pudieron listar extensiones (¿sesión GNOME inactiva?)"
+    else
+        echo "❌ gnome-extensions CLI no disponible."
+    fi
+    echo "================================================================="
+}
+
+case "${1:-}" in
+    --status|-s|status) show_status; exit 0 ;;
+    --help|-h|help) show_help; exit 0 ;;
+esac
 
 echo "🧩 Iniciando instalación de las 11 extensiones de GNOME Shell seleccionadas..."
 
@@ -27,7 +58,7 @@ $SUDO apt update
 # Herramientas base para gestión de extensiones
 BASE_TOOLS=(
     gnome-browser-connector
-    extension-manager
+    gnome-shell-extension-manager
     gnome-shell-extension-prefs
     libglib2.0-bin
     gnome-weather
@@ -50,7 +81,9 @@ DEBIAN_EXTENSIONS=(
     gnome-shell-extension-dashtodock
 )
 
-$SUDO apt install -y "${BASE_TOOLS[@]}" "${DEBIAN_EXTENSIONS[@]}" 2>/dev/null || true
+for pkg in "${BASE_TOOLS[@]}" "${DEBIAN_EXTENSIONS[@]}"; do
+    $SUDO apt install -y "$pkg" 2>/dev/null || echo "⚠️ Paquete opcional no disponible en APT: $pkg"
+done
 
 # Asegurar disponibilidad de gext (gnome-extensions-cli)
 pipx install gnome-extensions-cli 2>/dev/null || pip install --break-system-packages gnome-extensions-cli 2>/dev/null || true
@@ -95,7 +128,7 @@ try:
     shell_ver = shell_ver_out.strip().split()[-1]
     shell_major = shell_ver.split('.')[0]
 except Exception:
-    shell_major = "50"
+    shell_major = "51"
 
 print(f"ℹ️ Versión detectada de GNOME Shell: {shell_major}")
 
@@ -189,5 +222,5 @@ echo "      - Quick Settings Audio Panel (5940)"
 echo "      - Clipboard Indicator (779)"
 echo "      - Tiling Shell (7065)"
 echo "      - Weather O'Clock (5470)"
-echo "💡 Recuerda reiniciar la sesión (o pulsar Alt+F2 y teclear 'r' en X11) para que los cambios surtan efecto."
+echo "💡 Recuerda cerrar sesión y volver a entrar (Wayland) para que los cambios surtan efecto."
 echo "================================================================="
