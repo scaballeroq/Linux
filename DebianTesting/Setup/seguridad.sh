@@ -58,10 +58,10 @@ show_status() {
         local active_zone
         active_zone=$(firewall-cmd --get-default-zone 2>/dev/null || echo "public")
         echo "  - Zona por defecto:         $active_zone"
-        if [ "$EUID" -eq 0 ] || [ -n "${SUDO:-}" ] && [ -n "${SUDO_USER:-}" ]; then
-            echo "  - Servicios en $active_zone:        $($SUDO firewall-cmd --zone="$active_zone" --list-services 2>/dev/null || echo 'ninguno')"
-            echo "  - Interfaces en 'trusted':  $($SUDO firewall-cmd --zone=trusted --list-interfaces 2>/dev/null || echo 'ninguna')"
-            echo "  - Masquerade ($active_zone):        $($SUDO firewall-cmd --zone="$active_zone" --query-masquerade 2>/dev/null && echo '✅ Activo' || echo '❌ Inactivo')"
+        if [ "$EUID" -eq 0 ]; then
+            echo "  - Servicios en $active_zone:        $(firewall-cmd --zone="$active_zone" --list-services 2>/dev/null || echo 'ninguno')"
+            echo "  - Interfaces en 'trusted':  $(firewall-cmd --zone=trusted --list-interfaces 2>/dev/null || echo 'ninguna')"
+            echo "  - Masquerade ($active_zone):        $(firewall-cmd --zone="$active_zone" --query-masquerade 2>/dev/null && echo '✅ Activo' || echo '❌ Inactivo')"
         else
             echo "  - Servicios e interfaces:   💡 (Ejecuta con sudo para listar reglas detalladas)"
         fi

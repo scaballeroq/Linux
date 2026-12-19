@@ -7,89 +7,85 @@
 # -----------------------------------------------------------------------------
 # 1. EDITORES DE TEXTO
 # -----------------------------------------------------------------------------
-# Define qué editor se abrirá por defecto (ej. al hacer git commit).
-export EDITOR='nano'  # Editor principal en terminal
-export VISUAL='nano'  # Editor visual (suele ser el mismo)
+export EDITOR="${EDITOR:-nano}"
+export VISUAL="${VISUAL:-nano}"
 
 # -----------------------------------------------------------------------------
-# 2. PAGINADOR (LESS)
+# 2. PAGINADOR (LESS) Y MANUALES (MAN)
 # -----------------------------------------------------------------------------
-# Configuración visual para 'less', el programa que te deja leer archivos largos.
-# Se configuran colores para que las páginas de manual ('man') se vean bonitas.
+export LESS='-R'
 
-export LESS='-R' # Interpretar secuencias de escape de color
+# Códigos de color ANSI para 'man'
+export LESS_TERMCAP_mb=$'\e[1;32m'    # Parpadeo (verde)
+export LESS_TERMCAP_md=$'\e[1;32m'    # Negrita (verde)
+export LESS_TERMCAP_me=$'\e[0m'       # Fin de modo
+export LESS_TERMCAP_se=$'\e[0m'       # Fin de standout
+export LESS_TERMCAP_so=$'\e[01;33m'   # Standout (amarillo, barra de estado)
+export LESS_TERMCAP_ue=$'\e[0m'       # Fin de subrayado
+export LESS_TERMCAP_us=$'\e[1;4;31m'  # Subrayado (rojo)
 
-# Códigos de color ANSI para 'man':
-export LESS_TERMCAP_mb=$'\e[1;32m' # Parpadeo (verde)
-export LESS_TERMCAP_md=$'\e[1;32m' # Negrita (verde)
-export LESS_TERMCAP_me=$'\e[0m'    # Fin de modo
-export LESS_TERMCAP_se=$'\e[0m'    # Fin de standout
-export LESS_TERMCAP_so=$'\e[01;33m' # Standout (amarillo, barra de estado)
-export LESS_TERMCAP_ue=$'\e[0m'    # Fin de subrayado
-export LESS_TERMCAP_us=$'\e[1;4;31m' # Subrayado (rojo)
-
-# Colores y opciones extra para páginas de manual
+# Compatibilidad con groff moderno en Debian Testing (Forky) y colores en 'man'
+export GROFF_NO_SGR=1
 export MANPAGER="less -R --use-color -Dd+r -Du+b"
 
 # -----------------------------------------------------------------------------
-# 3. PATH (Rutas de ejecutables)
+# 3. PATH (Rutas de ejecutables sin duplicados)
 # -----------------------------------------------------------------------------
-# Se añaden directorios personales al PATH para poder ejecutar scripts y
-# programas instalados por el usuario sin escribir la ruta completa.
+_bash_setup_prepend_path() {
+    local dir="$1"
+    if [ -d "$dir" ]; then
+        case ":$PATH:" in
+            *":$dir:"*) ;;
+            *) export PATH="$dir:$PATH" ;;
+        esac
+    fi
+}
 
-# Scripts personales en ~/.local/bin (estándar moderno)
-if [ -d "$HOME/.local/bin" ]; then
-    export PATH="$HOME/.local/bin:$PATH"
+_bash_setup_prepend_path "$HOME/.local/bin"
+_bash_setup_prepend_path "$HOME/bin"
+_bash_setup_prepend_path "$HOME/go/bin"
+_bash_setup_prepend_path "$HOME/.cargo/bin"
+
+# Utilidades Podman Quadlets (resuelve symlinks desde ~/.bashrc.d/)
+_bash_setup_self="$(readlink -f "${BASH_SOURCE[0]}" 2>/dev/null || printf '%s' "${BASH_SOURCE[0]}")"
+_podman_lib_dir="$(cd "$(dirname "$_bash_setup_self")/../Podman/lib" 2>/dev/null && pwd)"
+if [ -n "$_podman_lib_dir" ]; then
+    _bash_setup_prepend_path "$_podman_lib_dir"
 fi
+unset _bash_setup_self _podman_lib_dir
+unset -f _bash_setup_prepend_path
 
-# Scripts personales en ~/bin (estándar antiguo)
-if [ -d "$HOME/bin" ]; then
-    export PATH="$HOME/bin:$PATH"
-fi
-
-# Binarios de Go (Lenguaje Go)
-if [ -d "$HOME/go/bin" ]; then
-    export PATH="$HOME/go/bin:$PATH"
-fi
-
-# Binarios de Rust (Cargo)
-if [ -d "$HOME/.cargo/bin" ]; then
-    export PATH="$HOME/.cargo/bin:$PATH"
-fi
-
-# Utilidades Podman Quadlets (podman-utils)
-PODMAN_LIB_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../Podman/lib" 2>/dev/null && pwd)"
-if [ -d "$PODMAN_LIB_DIR" ]; then
-    export PATH="$PODMAN_LIB_DIR:$PATH"
-fi
-
-# Socket de Podman (Compatibilidad con herramientas Docker)
+# -----------------------------------------------------------------------------
+# 4. CONTENEDORES, RUNTIMES Y SEGURIDAD
+# -----------------------------------------------------------------------------
+# Socket de Podman Rootless (Compatibilidad con herramientas Docker)
 if [ -z "${DOCKER_HOST:-}" ] && [ -n "${XDG_RUNTIME_DIR:-}" ]; then
     export DOCKER_HOST="unix://$XDG_RUNTIME_DIR/podman/podman.sock"
 fi
 
-# Activación de MISE (Gestor de lenguajes)
-if command -v mise &> /dev/null; then
+# Activación de MISE (solo en shells interactivas)
+if [[ $- == *i* ]] && command -v mise &> /dev/null; then
     eval "$(mise activate bash)"
 fi
 
 # Soporte para GPG en la terminal (solo si hay TTY interactiva)
 if [ -t 0 ]; then
-    export GPG_TTY=$(tty)
+    GPG_TTY=$(tty)
+    export GPG_TTY
 fi
 
 # -----------------------------------------------------------------------------
-# 4. VARIOS
+# 5. VARIOS
 # -----------------------------------------------------------------------------
-# Zona horaria (descomentar si es necesario forzarla)
 # export TZ='Europe/Madrid'
 
 # Rutas para actualización de Antigravity
 export UPDATE_ANTIGRAVITY_PATH="/usr/local/bin/update-antigravity"
 export UPDATE_ANTIGRAVITY_IDE_PATH="/usr/local/bin/update-antigravity-ide"
+
 # =============================================================================
 # MENSAJE DE CARGA (Solo en shells interactivas)
 # =============================================================================
-if [[ $- == *i* ]]; then
+if [[ $- == *i* ]] && [ -z "${BASH_SETUP_QUIET:-}" ]; then
     echo "✅ Variables de entorno aplicadas (PATH, EDITOR, LESS...)"
 fi

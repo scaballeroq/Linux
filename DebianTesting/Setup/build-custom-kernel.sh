@@ -1,7 +1,43 @@
 #!/bin/bash
-# build-custom-kernel.sh - Compilación del Kernel Linux completo optimizado para x86_64-v3 (Debian / Arch)
+# build-custom-kernel.sh - Compilación del Kernel Linux completo optimizado para x86_64-v3 (Debian Testing)
 
 set -euo pipefail
+
+if [ "$EUID" -ne 0 ]; then
+    SUDO="sudo"
+else
+    SUDO=""
+fi
+
+show_help() {
+    cat <<EOF
+🏎️ Compilador de Kernel Linux Optimizado para x86_64-v3 - Debian Testing
+
+Uso:
+  $0 [OPCIÓN]
+
+Opciones:
+  (sin argumentos)  Descarga, configura y compila paquetes .deb del kernel optimizado (-v3).
+  --status, -s      Muestra el kernel activo, soporte x86_64-v3 y paquetes compilados previos.
+  --help, -h        Muestra este mensaje de ayuda.
+EOF
+}
+
+show_status() {
+    echo "================================================================="
+    echo "🔍 ESTADO DE COMPILACIÓN DE KERNEL - DEBIAN TESTING"
+    echo "================================================================="
+    echo "• Kernel activo:     $(uname -r)"
+    echo "• CPU:               $(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2 | xargs || echo 'Desconocido')"
+    echo "• Soporte x86_64-v3: $(if grep -q 'avx2' /proc/cpuinfo && grep -q 'bmi2' /proc/cpuinfo; then echo '✅ Sí (AVX2 + BMI2)'; else echo '⚠️ No'; fi)"
+    echo "• Directorio build:  $HOME/Kernel-Build"
+    echo "================================================================="
+}
+
+case "${1:-}" in
+    --status|-s|status) show_status; exit 0 ;;
+    --help|-h|help) show_help; exit 0 ;;
+esac
 
 # 1. Auditoría de Hardware y Procesador
 CPU_CORES=$(nproc)
@@ -49,9 +85,10 @@ KERNEL_VER="${USER_KERNEL_VER:-$LATEST_KERNEL_VER}"
 
 # 2. Instalación de Dependencias de Compilación
 echo "ℹ️ Instalando dependencias de compilación del kernel..."
-if command -v apt &> /dev/null; then
-    sudo apt update
-    sudo apt install -y \
+if command -v apt-get &> /dev/null; then
+    export DEBIAN_FRONTEND=noninteractive
+    $SUDO apt-get update -qq
+    $SUDO apt-get install -y \
         build-essential \
         debhelper \
         libncurses-dev \
@@ -202,8 +239,8 @@ if command -v apt &> /dev/null; then
             for deb in "${DEBS_TO_INSTALL[@]}"; do
                 echo "   - $(basename "$deb")"
             done
-            sudo dpkg -i "${DEBS_TO_INSTALL[@]}"
-            sudo update-grub
+            $SUDO dpkg -i "${DEBS_TO_INSTALL[@]}"
+            $SUDO update-grub
             echo "🎉 ¡Kernel v${KERNEL_VER}-v3 instalado! Reinicia el equipo para arrancar con tu nuevo kernel x86_64-v3."
         else
             echo "⚠️ No se encontraron los paquetes .deb para v${KERNEL_VER}-v3 en $KERNEL_BUILD_DIR"
@@ -211,8 +248,8 @@ if command -v apt &> /dev/null; then
     fi
 else
     make -j"$CPU_CORES" KCFLAGS="-march=x86-64-v3 -O3 -pipe"
-    sudo make modules_install
-    sudo make install
+    $SUDO make modules_install
+    $SUDO make install
     echo "✅ Kernel v${KERNEL_VER}-v3 instalado. Actualiza tu gestor de arranque (grub-mkconfig o bootctl) y reinicia."
 fi
 

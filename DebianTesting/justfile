@@ -124,10 +124,9 @@ cockpit:
 # CONTROL DE VERSIONES
 # =============================================================================
 
-# Git, Delta, Lazygit, GH CLI
+# Git, Git-Delta, Lazygit, GH CLI
 git-setup:
     ./Git/git.sh
-    ./Git/github-cli.sh
 
 # =============================================================================
 # GESTORES DE RUNTIMES

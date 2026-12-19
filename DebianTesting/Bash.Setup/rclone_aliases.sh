@@ -1,134 +1,71 @@
 # =============================================================================
 # ARCHIVO DE ALIASES PARA RCLONE (rclone_aliases.sh)
 # =============================================================================
-# Este archivo contiene atajos para comandos de rclone, facilitando la
-# sincronización y copia con servicios en la nube como Google Drive y OneDrive.
+# Atajos para sincronización y copia con Google Drive y OneDrive.
+# La creación del directorio de logs se difiere hasta la ejecución real.
 
-# 1. Asegurar que el directorio de logs existe
-RCLONE_LOG_DIR="$HOME/Workspace/rclone_logs"
-mkdir -p "$RCLONE_LOG_DIR"
+_rclone_exec() {
+    if ! command -v rclone &> /dev/null; then
+        echo "❌ rclone no está instalado."
+        return 1
+    fi
 
-# 2. Opciones comunes optimizadas para Google Drive
-# - tpslimit 10: Evita errores de límite de tasa (Rate Limit / User Rate Limit Exceeded) de la API de Google.
-# - fast-list: Reduce drásticamente el número de llamadas a la API de Google, acelerando el escaneo.
-RCLONE_OPTS="--fast-list --transfers 8 --checkers 16 --tpslimit 10 --verbose -P"
+    local mode="$1" src="$2" dst="$3" log_name="$4"
+    shift 4
 
-# Rutas base configurables
-RCLONE_REPOS_BASE="${RCLONE_REPOS_BASE:-$HOME/Proyectos}"
-RCLONE_EXT_BASE="${RCLONE_EXT_BASE:-/run/media/$USER/NVME_EXT}"
+    local log_dir="${RCLONE_LOG_DIR:-$HOME/Workspace/rclone_logs}"
+    mkdir -p "$log_dir"
 
-# -----------------------------------------------------------------------------
-# 3. GOOGLE DRIVE (UPLOAD - SYNC) - SUBIR Y SINCRONIZAR A LA NUBE (ESPEJO)
-# -----------------------------------------------------------------------------
+    rclone "$mode" "$src" "$dst" \
+        --fast-list --transfers 8 --checkers 16 --tpslimit 10 --verbose -P \
+        --log-file "$log_dir/$log_name" "$@"
+}
 
-alias gdrive-imagenes="rclone sync \"\$HOME/Imágenes\" \"GoogleDrive:Imágenes\" $RCLONE_OPTS --log-file \"$RCLONE_LOG_DIR/rclone_imagenes.log\""
-alias gdrive-documentos="rclone sync \"\$HOME/Documentos/\" \"GoogleDrive:Documentos\" $RCLONE_OPTS --log-file \"$RCLONE_LOG_DIR/rclone_documentos.log\""
-alias gdrive-videos="rclone sync \"\$HOME/Vídeos\" \"GoogleDrive:Vídeos\" $RCLONE_OPTS --log-file \"$RCLONE_LOG_DIR/rclone_videos.log\""
-alias gdrive-musica="rclone sync \"\$HOME/Música\" \"GoogleDrive:Música\" $RCLONE_OPTS --log-file \"$RCLONE_LOG_DIR/rclone_musica.log\""
-alias gdrive-software="rclone sync \"$RCLONE_EXT_BASE/Software\" \"GoogleDrive:Workspace/Software\" $RCLONE_OPTS --log-file \"$RCLONE_LOG_DIR/rclone_software.log\""
-alias gdrive-kdenlive="rclone sync \"\$HOME/Workspace/Kdenlive/\" \"GoogleDrive:Workspace/Kdenlive\" $RCLONE_OPTS --log-file \"$RCLONE_LOG_DIR/rclone_kdenlive.log\""
-alias gdrive-repos="rclone sync \"$RCLONE_REPOS_BASE\" \"GoogleDrive:Proyectos\" $RCLONE_OPTS --include \"*.zip\" --log-file \"$RCLONE_LOG_DIR/rclone_repos.log\""
-alias gdrive-repos-debian="rclone sync \"$RCLONE_REPOS_BASE/Debian\" \"GoogleDrive:Proyectos/Debian\" $RCLONE_OPTS --log-file \"$RCLONE_LOG_DIR/rclone_repos_debian.log\""
-alias gdrive-repos-loladelacamara="rclone sync \"$RCLONE_REPOS_BASE/loladelacamara.es\" \"GoogleDrive:Proyectos/loladelacamara.es\" $RCLONE_OPTS --log-file \"$RCLONE_LOG_DIR/rclone_repos_loladelacamara.log\""
+# Generador compacto de variantes: sync, sync-dry, copy, copy-dry
+_rclone_register_pair() {
+    local prefix="$1" src="$2" dst="$3" log_base="$4" extra="${5:-}"
+    local up_extra=""
+    [ -n "$extra" ] && up_extra=" $extra"
 
-# -----------------------------------------------------------------------------
-# 3.1. GOOGLE DRIVE (UPLOAD - SYNC DRY RUN) - SIMULACIONES DE SUBIDA (SYNC)
-# -----------------------------------------------------------------------------
+    alias "${prefix}=_rclone_exec sync \"$src\" \"$dst\" \"${log_base}.log\"${up_extra}"
+    alias "${prefix}-dry=_rclone_exec sync \"$src\" \"$dst\" \"${log_base}_dry.log\" --dry-run${up_extra}"
+    alias "${prefix}-copy=_rclone_exec copy \"$src\" \"$dst\" \"${log_base}_copy.log\"${up_extra}"
+    alias "${prefix}-copy-dry=_rclone_exec copy \"$src\" \"$dst\" \"${log_base}_copy_dry.log\" --dry-run${up_extra}"
+}
 
-alias gdrive-imagenes-dry="rclone sync \"\$HOME/Imágenes\" \"GoogleDrive:Imágenes\" $RCLONE_OPTS --dry-run --log-file \"$RCLONE_LOG_DIR/rclone_imagenes_dry.log\""
-alias gdrive-documentos-dry="rclone sync \"\$HOME/Documentos/\" \"GoogleDrive:Documentos\" $RCLONE_OPTS --dry-run --log-file \"$RCLONE_LOG_DIR/rclone_documentos_dry.log\""
-alias gdrive-videos-dry="rclone sync \"\$HOME/Vídeos\" \"GoogleDrive:Vídeos\" $RCLONE_OPTS --dry-run --log-file \"$RCLONE_LOG_DIR/rclone_videos_dry.log\""
-alias gdrive-musica-dry="rclone sync \"\$HOME/Música\" \"GoogleDrive:Música\" $RCLONE_OPTS --dry-run --log-file \"$RCLONE_LOG_DIR/rclone_musica_dry.log\""
-alias gdrive-software-dry="rclone sync \"$RCLONE_EXT_BASE/Software\" \"GoogleDrive:Workspace/Software\" $RCLONE_OPTS --dry-run --log-file \"$RCLONE_LOG_DIR/rclone_software_dry.log\""
-alias gdrive-kdenlive-dry="rclone sync \"\$HOME/Workspace/Kdenlive/\" \"GoogleDrive:Workspace/Kdenlive\" $RCLONE_OPTS --dry-run --log-file \"$RCLONE_LOG_DIR/rclone_kdenlive_dry.log\""
-alias gdrive-repos-dry="rclone sync \"$RCLONE_REPOS_BASE\" \"GoogleDrive:Proyectos\" $RCLONE_OPTS --include \"*.zip\" --dry-run --log-file \"$RCLONE_LOG_DIR/rclone_repos_dry.log\""
-alias gdrive-repos-debian-dry="rclone sync \"$RCLONE_REPOS_BASE/Debian\" \"GoogleDrive:Proyectos/Debian\" $RCLONE_OPTS --dry-run --log-file \"$RCLONE_LOG_DIR/rclone_repos_debian_dry.log\""
-alias gdrive-repos-loladelacamara-dry="rclone sync \"$RCLONE_REPOS_BASE/loladelacamara.es\" \"GoogleDrive:Proyectos/loladelacamara.es\" $RCLONE_OPTS --dry-run --log-file \"$RCLONE_LOG_DIR/rclone_repos_loladelacamara_dry.log\""
+_rclone_repos_base="${RCLONE_REPOS_BASE:-$HOME/Proyectos}"
+_rclone_ext_base="${RCLONE_EXT_BASE:-/run/media/$USER/NVME_EXT}"
 
 # -----------------------------------------------------------------------------
-# 3.2. GOOGLE DRIVE (UPLOAD - COPY) - SUBIR A LA NUBE (SIN ELIMINAR EN DESTINO)
+# 1. GOOGLE DRIVE (SUBIDA: sync / copy + variantes -dry)
 # -----------------------------------------------------------------------------
-
-alias gdrive-imagenes-copy="rclone copy \"\$HOME/Imágenes\" \"GoogleDrive:Imágenes\" $RCLONE_OPTS --log-file \"$RCLONE_LOG_DIR/rclone_imagenes_copy.log\""
-alias gdrive-documentos-copy="rclone copy \"\$HOME/Documentos/\" \"GoogleDrive:Documentos\" $RCLONE_OPTS --log-file \"$RCLONE_LOG_DIR/rclone_documentos_copy.log\""
-alias gdrive-videos-copy="rclone copy \"\$HOME/Vídeos\" \"GoogleDrive:Vídeos\" $RCLONE_OPTS --log-file \"$RCLONE_LOG_DIR/rclone_videos_copy.log\""
-alias gdrive-musica-copy="rclone copy \"\$HOME/Música\" \"GoogleDrive:Música\" $RCLONE_OPTS --log-file \"$RCLONE_LOG_DIR/rclone_musica_copy.log\""
-alias gdrive-software-copy="rclone copy \"$RCLONE_EXT_BASE/Software\" \"GoogleDrive:Workspace/Software\" $RCLONE_OPTS --log-file \"$RCLONE_LOG_DIR/rclone_software_copy.log\""
-alias gdrive-kdenlive-copy="rclone copy \"\$HOME/Workspace/Kdenlive/\" \"GoogleDrive:Workspace/Kdenlive\" $RCLONE_OPTS --log-file \"$RCLONE_LOG_DIR/rclone_kdenlive_copy.log\""
-alias gdrive-repos-copy="rclone copy \"$RCLONE_REPOS_BASE\" \"GoogleDrive:Proyectos\" $RCLONE_OPTS --include \"*.zip\" --log-file \"$RCLONE_LOG_DIR/rclone_repos_copy.log\""
-alias gdrive-repos-debian-copy="rclone copy \"$RCLONE_REPOS_BASE/Debian\" \"GoogleDrive:Proyectos/Debian\" $RCLONE_OPTS --log-file \"$RCLONE_LOG_DIR/rclone_repos_debian_copy.log\""
-alias gdrive-repos-loladelacamara-copy="rclone copy \"$RCLONE_REPOS_BASE/loladelacamara.es\" \"GoogleDrive:Proyectos/loladelacamara.es\" $RCLONE_OPTS --log-file \"$RCLONE_LOG_DIR/rclone_repos_loladelacamara_copy.log\""
-
-# -----------------------------------------------------------------------------
-# 3.3. GOOGLE DRIVE (UPLOAD - COPY DRY RUN) - SIMULACIONES DE COPIA DE SUBIDA
-# -----------------------------------------------------------------------------
-
-alias gdrive-imagenes-copy-dry="rclone copy \"\$HOME/Imágenes\" \"GoogleDrive:Imágenes\" $RCLONE_OPTS --dry-run --log-file \"$RCLONE_LOG_DIR/rclone_imagenes_copy_dry.log\""
-alias gdrive-documentos-copy-dry="rclone copy \"\$HOME/Documentos/\" \"GoogleDrive:Documentos\" $RCLONE_OPTS --dry-run --log-file \"$RCLONE_LOG_DIR/rclone_documentos_copy_dry.log\""
-alias gdrive-videos-copy-dry="rclone copy \"\$HOME/Vídeos\" \"GoogleDrive:Vídeos\" $RCLONE_OPTS --dry-run --log-file \"$RCLONE_LOG_DIR/rclone_videos_copy_dry.log\""
-alias gdrive-musica-copy-dry="rclone copy \"\$HOME/Música\" \"GoogleDrive:Música\" $RCLONE_OPTS --dry-run --log-file \"$RCLONE_LOG_DIR/rclone_musica_copy_dry.log\""
-alias gdrive-software-copy-dry="rclone copy \"$RCLONE_EXT_BASE/Software\" \"GoogleDrive:Workspace/Software\" $RCLONE_OPTS --dry-run --log-file \"$RCLONE_LOG_DIR/rclone_software_copy_dry.log\""
-alias gdrive-kdenlive-copy-dry="rclone copy \"\$HOME/Workspace/Kdenlive/\" \"GoogleDrive:Workspace/Kdenlive\" $RCLONE_OPTS --dry-run --log-file \"$RCLONE_LOG_DIR/rclone_kdenlive_copy_dry.log\""
-alias gdrive-repos-copy-dry="rclone copy \"$RCLONE_REPOS_BASE\" \"GoogleDrive:Proyectos\" $RCLONE_OPTS --include \"*.zip\" --dry-run --log-file \"$RCLONE_LOG_DIR/rclone_repos_copy_dry.log\""
-alias gdrive-repos-debian-copy-dry="rclone copy \"$RCLONE_REPOS_BASE/Debian\" \"GoogleDrive:Proyectos/Debian\" $RCLONE_OPTS --dry-run --log-file \"$RCLONE_LOG_DIR/rclone_repos_debian_copy_dry.log\""
-alias gdrive-repos-loladelacamara-copy-dry="rclone copy \"$RCLONE_REPOS_BASE/loladelacamara.es\" \"GoogleDrive:Proyectos/loladelacamara.es\" $RCLONE_OPTS --dry-run --log-file \"$RCLONE_LOG_DIR/rclone_repos_loladelacamara_copy_dry.log\""
+_rclone_register_pair "gdrive-imagenes"           "$HOME/Imágenes"                       "GoogleDrive:Imágenes"                      "rclone_imagenes"
+_rclone_register_pair "gdrive-documentos"         "$HOME/Documentos/"                    "GoogleDrive:Documentos"                    "rclone_documentos"
+_rclone_register_pair "gdrive-videos"             "$HOME/Vídeos"                         "GoogleDrive:Vídeos"                        "rclone_videos"
+_rclone_register_pair "gdrive-musica"             "$HOME/Música"                         "GoogleDrive:Música"                        "rclone_musica"
+_rclone_register_pair "gdrive-software"           "$_rclone_ext_base/Software"           "GoogleDrive:Workspace/Software"            "rclone_software"
+_rclone_register_pair "gdrive-kdenlive"           "$HOME/Workspace/Kdenlive/"            "GoogleDrive:Workspace/Kdenlive"            "rclone_kdenlive"
+_rclone_register_pair "gdrive-repos"              "$_rclone_repos_base"                  "GoogleDrive:Proyectos"                     "rclone_repos" '--include "*.zip"'
+_rclone_register_pair "gdrive-repos-debian"       "$_rclone_repos_base/Debian"           "GoogleDrive:Proyectos/Debian"              "rclone_repos_debian"
+_rclone_register_pair "gdrive-repos-loladelacamara" "$_rclone_repos_base/loladelacamara.es" "GoogleDrive:Proyectos/loladelacamara.es" "rclone_repos_loladelacamara"
 
 # -----------------------------------------------------------------------------
-# 4. GOOGLE DRIVE (DOWNLOAD - SYNC) - BAJAR DE LA NUBE (ESPEJO)
+# 2. GOOGLE DRIVE (BAJADA: sync / copy + variantes -dry)
 # -----------------------------------------------------------------------------
-
-alias gdrive-imagenes-down="rclone sync \"GoogleDrive:Imágenes\" \"\$HOME/Imágenes\" $RCLONE_OPTS --log-file \"$RCLONE_LOG_DIR/rclone_imagenes_down.log\""
-alias gdrive-documentos-down="rclone sync \"GoogleDrive:Documentos\" \"\$HOME/Documentos/\" $RCLONE_OPTS --log-file \"$RCLONE_LOG_DIR/rclone_documentos_down.log\""
-alias gdrive-videos-down="rclone sync \"GoogleDrive:Vídeos\" \"\$HOME/Vídeos\" $RCLONE_OPTS --log-file \"$RCLONE_LOG_DIR/rclone_videos_down.log\""
-alias gdrive-musica-down="rclone sync \"GoogleDrive:Música\" \"\$HOME/Música\" $RCLONE_OPTS --log-file \"$RCLONE_LOG_DIR/rclone_musica_down.log\""
-alias gdrive-kdenlive-down="rclone sync \"GoogleDrive:Workspace/Kdenlive\" \"\$HOME/Workspace/Kdenlive\" $RCLONE_OPTS --log-file \"$RCLONE_LOG_DIR/rclone_kdenlive_down.log\""
-
-# -----------------------------------------------------------------------------
-# 4.1. GOOGLE DRIVE (DOWNLOAD - SYNC DRY RUN) - SIMULACIONES DE BAJADA (SYNC)
-# -----------------------------------------------------------------------------
-
-alias gdrive-imagenes-down-dry="rclone sync \"GoogleDrive:Imágenes\" \"\$HOME/Imágenes\" $RCLONE_OPTS --dry-run --log-file \"$RCLONE_LOG_DIR/rclone_imagenes_down_dry.log\""
-alias gdrive-documentos-down-dry="rclone sync \"GoogleDrive:Documentos\" \"\$HOME/Documentos/\" $RCLONE_OPTS --dry-run --log-file \"$RCLONE_LOG_DIR/rclone_documentos_down_dry.log\""
-alias gdrive-videos-down-dry="rclone sync \"GoogleDrive:Vídeos\" \"\$HOME/Vídeos\" $RCLONE_OPTS --dry-run --log-file \"$RCLONE_LOG_DIR/rclone_videos_down_dry.log\""
-alias gdrive-musica-down-dry="rclone sync \"GoogleDrive:Música\" \"\$HOME/Música\" $RCLONE_OPTS --dry-run --log-file \"$RCLONE_LOG_DIR/rclone_musica_down_dry.log\""
-alias gdrive-kdenlive-down-dry="rclone sync \"GoogleDrive:Workspace/Kdenlive\" \"\$HOME/Workspace/Kdenlive\" $RCLONE_OPTS --dry-run --log-file \"$RCLONE_LOG_DIR/rclone_kdenlive_down_dry.log\""
+_rclone_register_pair "gdrive-imagenes-down"      "GoogleDrive:Imágenes"                 "$HOME/Imágenes"                            "rclone_imagenes_down"
+_rclone_register_pair "gdrive-documentos-down"    "GoogleDrive:Documentos"               "$HOME/Documentos/"                         "rclone_documentos_down"
+_rclone_register_pair "gdrive-videos-down"        "GoogleDrive:Vídeos"                   "$HOME/Vídeos"                              "rclone_videos_down"
+_rclone_register_pair "gdrive-musica-down"        "GoogleDrive:Música"                   "$HOME/Música"                              "rclone_musica_down"
+_rclone_register_pair "gdrive-kdenlive-down"      "GoogleDrive:Workspace/Kdenlive"       "$HOME/Workspace/Kdenlive"                  "rclone_kdenlive_down"
 
 # -----------------------------------------------------------------------------
-# 4.2. GOOGLE DRIVE (DOWNLOAD - COPY) - BAJAR DE LA NUBE (SIN ELIMINAR EN DESTINO)
+# 3. ONEDRIVE (BAJADA: sync / copy + variantes -dry)
 # -----------------------------------------------------------------------------
+_rclone_register_pair "lola-onedrive-documentos-down" "OneDrive:Documentos"              "$HOME/Workspace/loladelacamara/Documentos" "rclone_lola_onedrive_documentos_down"
 
-alias gdrive-imagenes-down-copy="rclone copy \"GoogleDrive:Imágenes\" \"\$HOME/Imágenes\" $RCLONE_OPTS --log-file \"$RCLONE_LOG_DIR/rclone_imagenes_down_copy.log\""
-alias gdrive-documentos-down-copy="rclone copy \"GoogleDrive:Documentos\" \"\$HOME/Documentos/\" $RCLONE_OPTS --log-file \"$RCLONE_LOG_DIR/rclone_documentos_down_copy.log\""
-alias gdrive-videos-down-copy="rclone copy \"GoogleDrive:Vídeos\" \"\$HOME/Vídeos\" $RCLONE_OPTS --log-file \"$RCLONE_LOG_DIR/rclone_videos_down_copy.log\""
-alias gdrive-musica-down-copy="rclone copy \"GoogleDrive:Música\" \"\$HOME/Música\" $RCLONE_OPTS --log-file \"$RCLONE_LOG_DIR/rclone_musica_down_copy.log\""
-alias gdrive-kdenlive-down-copy="rclone copy \"GoogleDrive:Workspace/Kdenlive\" \"\$HOME/Workspace/Kdenlive\" $RCLONE_OPTS --log-file \"$RCLONE_LOG_DIR/rclone_kdenlive_down_copy.log\""
+unset _rclone_repos_base _rclone_ext_base
+unset -f _rclone_register_pair
 
-# -----------------------------------------------------------------------------
-# 4.3. GOOGLE DRIVE (DOWNLOAD - COPY DRY RUN) - SIMULACIONES DE BAJADA (COPY)
-# -----------------------------------------------------------------------------
-
-alias gdrive-imagenes-down-copy-dry="rclone copy \"GoogleDrive:Imágenes\" \"\$HOME/Imágenes\" $RCLONE_OPTS --dry-run --log-file \"$RCLONE_LOG_DIR/rclone_imagenes_down_copy_dry.log\""
-alias gdrive-documentos-down-copy-dry="rclone copy \"GoogleDrive:Documentos\" \"\$HOME/Documentos/\" $RCLONE_OPTS --dry-run --log-file \"$RCLONE_LOG_DIR/rclone_documentos_down_copy_dry.log\""
-alias gdrive-videos-down-copy-dry="rclone copy \"GoogleDrive:Vídeos\" \"\$HOME/Vídeos\" $RCLONE_OPTS --dry-run --log-file \"$RCLONE_LOG_DIR/rclone_videos_down_copy_dry.log\""
-alias gdrive-musica-down-copy-dry="rclone copy \"GoogleDrive:Música\" \"\$HOME/Música\" $RCLONE_OPTS --dry-run --log-file \"$RCLONE_LOG_DIR/rclone_musica_down_copy_dry.log\""
-alias gdrive-kdenlive-down-copy-dry="rclone copy \"GoogleDrive:Workspace/Kdenlive\" \"\$HOME/Workspace/Kdenlive\" $RCLONE_OPTS --dry-run --log-file \"$RCLONE_LOG_DIR/rclone_kdenlive_down_copy_dry.log\""
-
-# -----------------------------------------------------------------------------
-# 5. ONEDRIVE (DOWNLOAD) - BAJAR DE LA NUBE
-# -----------------------------------------------------------------------------
-
-alias lola-onedrive-documentos-down="rclone sync \"OneDrive:Documentos\" \"\$HOME/Workspace/loladelacamara/Documentos\" $RCLONE_OPTS --log-file \"$RCLONE_LOG_DIR/rclone_lola_onedrive_documentos_down.log\""
-alias lola-onedrive-documentos-down-dry="rclone sync \"OneDrive:Documentos\" \"\$HOME/Workspace/loladelacamara/Documentos\" $RCLONE_OPTS --dry-run --log-file \"$RCLONE_LOG_DIR/rclone_lola_onedrive_documentos_down_dry.log\""
-alias lola-onedrive-documentos-down-copy="rclone copy \"OneDrive:Documentos\" \"\$HOME/Workspace/loladelacamara/Documentos\" $RCLONE_OPTS --log-file \"$RCLONE_LOG_DIR/rclone_lola_onedrive_documentos_down_copy.log\""
-alias lola-onedrive-documentos-down-copy-dry="rclone copy \"OneDrive:Documentos\" \"\$HOME/Workspace/loladelacamara/Documentos\" $RCLONE_OPTS --dry-run --log-file \"$RCLONE_LOG_DIR/rclone_lola_onedrive_documentos_down_copy_dry.log\""
-
-# 6. Limpieza de variables temporales para evitar contaminar la shell
-unset RCLONE_LOG_DIR
-unset RCLONE_OPTS
-unset RCLONE_REPOS_BASE
-unset RCLONE_EXT_BASE
-
-# =============================================================================
-# MENSAJE DE CARGA
-# =============================================================================
-echo "✅ Aliases de rclone cargados"
+if [[ $- == *i* ]] && [ -z "${BASH_SETUP_QUIET:-}" ]; then
+    echo "✅ Aliases de rclone cargados"
+fi

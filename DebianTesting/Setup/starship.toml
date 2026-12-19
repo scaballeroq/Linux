@@ -1,4 +1,4 @@
-# 🚀 Starship Config: DevDebian (Optimized for Ubuntu + Nerd Fonts)
+# 🚀 Starship Config: DebianTesting (Optimized for Debian Testing + Nerd Fonts)
 
 # Formato general del prompt (Una sola línea, limpia y con alto contraste)
 format = """
@@ -26,10 +26,11 @@ error_symbol = "[✖](bold red)"
 # Icono del SO (Muestra el logo de Debian)
 [os]
 format = "[$symbol]($style) "
-style = "bold orange"
+style = "bold red"
 disabled = false
 
 [os.symbols]
+Debian = " "
 Ubuntu = " "
 
 # Configuración del Directorio

@@ -6,47 +6,43 @@
 # -----------------------------------------------------------------------------
 # NAVEGACIÓN Y ERRORES
 # -----------------------------------------------------------------------------
-
-# cdspell: Intenta corregir pequeños errores tipográficos en los comandos cd.
-# Ej: 'cd Dcouments' -> te lleva a 'Documents'.
+# cdspell: Corrige pequeños errores tipográficos en los comandos cd.
 shopt -s cdspell
 
+# dirspell: Corrige errores tipográficos en nombres de directorio al autocompletar.
+shopt -s dirspell 2>/dev/null || true
+
 # autocd: Permite entrar en un directorio escribiendo solo su nombre.
-# Ej: Escribir 'Downloads' hace 'cd Downloads'.
 shopt -s autocd
 
 # -----------------------------------------------------------------------------
 # EXPANSIÓN DE ARCHIVOS (GLOBBING)
 # -----------------------------------------------------------------------------
-
 # globstar: Habilita el uso de '**' para buscar de forma recursiva.
-# Ej: 'ls **/*.txt' busca archivos .txt en el directorio actual y subdirectorios.
 shopt -s globstar
 
 # -----------------------------------------------------------------------------
 # INTERFAZ Y VENTANA
 # -----------------------------------------------------------------------------
-
 # checkwinsize: Verifica el tamaño de la ventana después de cada comando.
-# Útil si redimensionas la terminal a menudo, para que el texto se ajuste bien.
 shopt -s checkwinsize
 
 # -----------------------------------------------------------------------------
-# AUTOCOMPLETADO
+# AUTOCOMPLETADO Y MENSAJE DE CARGA (Solo en shells interactivas)
 # -----------------------------------------------------------------------------
+if [[ $- == *i* ]]; then
+    # Ignorar mayúsculas/minúsculas al tabular
+    bind 'set completion-ignore-case on'
+    # Tratar guiones y guiones bajos como equivalentes al tabular
+    bind 'set completion-map-case on'
+    # Mostrar lista de opciones inmediatamente si hay ambigüedad
+    bind 'set show-all-if-ambiguous on'
+    # Colorear tipos de archivo en las sugerencias de autocompletado
+    bind 'set colored-stats on'
+    # Añadir '/' al final de enlaces simbólicos a directorios al tabular
+    bind 'set mark-symlinked-directories on'
 
-# completion-ignore-case: Ignorar mayúsculas/minúsculas al tabular.
-# Ej: Escribir 'cd doc<TAB>' completará 'Documents'.
-bind 'set completion-ignore-case on'
-
-# show-all-if-ambiguous: Mostrar lista de opciones inmediatamente si hay varias,
-# en lugar de esperar a una segunda pulsación de TAB.
-bind 'set show-all-if-ambiguous on'
-
-# colored-stats: Usar colores para mostrar lso tipos de archivos en las
-# sugerencias de autocompletado.
-bind 'set colored-stats on'
-# =============================================================================
-# MENSAJE DE CARGA
-# =============================================================================
-echo "✅ Opciones de Shell activadas (autocd, globstar, corrección errores...)"
+    if [ -z "${BASH_SETUP_QUIET:-}" ]; then
+        echo "✅ Opciones de Shell activadas (autocd, globstar, corrección errores...)"
+    fi
+fi

@@ -5,8 +5,14 @@
 # Este archivo contiene configuraciones de entorno para KDE Plasma 6,
 # optimizaciones para portátil (Touchpad, VRR, HiDPI) y aliases útiles.
 
+# Solo cargar si la sesión activa es KDE Plasma
+[[ "${XDG_CURRENT_DESKTOP:-}" == *KDE* ]] || return 0 2>/dev/null || exit 0
+
 # -----------------------------------------------------------------------------
 # 1. ALIASES PARA KDE PLASMA
+# Solo cargar si la sesión activa es KDE Plasma
+[[ "${XDG_CURRENT_DESKTOP:-}" == *KDE* ]] || return 0 2>/dev/null || exit 0
+
 # -----------------------------------------------------------------------------
 
 # Reinicio del entorno gráfico / shell de Plasma
@@ -32,4 +38,6 @@ alias kde-conf-shortcuts='kcmshell6 kcm_keys 2>/dev/null || systemsettings kcm_k
 alias kde-conf-touchpad='kcmshell6 kcm_touchpad 2>/dev/null || systemsettings kcm_touchpad'
 alias kde-conf-appearance='kcmshell6 kcm_lookandfeel 2>/dev/null || systemsettings kcm_lookandfeel'
 
-echo "✅ Configuración y aliases de KDE Plasma cargados"
+if [[ $- == *i* ]] && [ -z "${BASH_SETUP_QUIET:-}" ]; then
+    echo "✅ Configuración y aliases de KDE Plasma cargados"
+fi

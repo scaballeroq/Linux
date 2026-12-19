@@ -5,6 +5,9 @@
 # Nota: La aplicación inicial de GSettings se realiza en Setup/gnome-settings.sh
 # para evitar ralentizar la apertura de cada nueva terminal.
 
+# Solo cargar si la sesión activa es GNOME
+[[ "${XDG_CURRENT_DESKTOP:-}" == *GNOME* ]] || return 0 2>/dev/null || exit 0
+
 alias gnome-extensions-list='gnome-extensions list --enabled'
 alias gnome-apply-settings='~/Proyectos/Linux/DebianTesting/Setup/gnome-settings.sh'
 

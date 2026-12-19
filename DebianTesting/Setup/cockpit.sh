@@ -116,7 +116,24 @@ ensure_socket_and_firewall() {
 
     # Configuración de Firewalld
     if command -v firewall-cmd &>/dev/null && systemctl is-active --quiet firewalld 2>/dev/null; then
-        if ! firewall-cmd --list-services 2>/dev/null | grep -q '\bcockpit\b'; then
+        local fw_services
+        if [ "$EUID" -eq 0 ]; then
+            fw_services=$(firewall-cmd --list-services 2>/dev/null || true)
+        else
+            fw_services=$(firewall-cmd --list-services 2>/dev/null || echo "__NEED_SUDO__")
+        fi
+
+        if [ "$fw_services" = "__NEED_SUDO__" ]; then
+            echo "🛡️  Verificando y asegurando servicio 'cockpit' en Firewalld (9090/tcp)..."
+            require_root
+            if ! $SUDO firewall-cmd --list-services 2>/dev/null | grep -qw 'cockpit'; then
+                $SUDO firewall-cmd --permanent --add-service=cockpit 2>/dev/null || true
+                $SUDO firewall-cmd --reload 2>/dev/null || true
+                echo "  ✅ Servicio 'cockpit' habilitado en Firewalld."
+            else
+                echo "  ✅ Servicio 'cockpit' ya está habilitado en Firewalld (puerto 9090/tcp permitido)."
+            fi
+        elif ! echo "$fw_services" | grep -qw 'cockpit'; then
             echo "🛡️  Configurando servicio 'cockpit' en Firewalld (9090/tcp)..."
             require_root
             $SUDO firewall-cmd --permanent --add-service=cockpit 2>/dev/null || true
@@ -200,10 +217,15 @@ show_status() {
 
     local fw_status="❌ Sin Firewalld activo"
     if command -v firewall-cmd &>/dev/null && systemctl is-active --quiet firewalld 2>/dev/null; then
-        if firewall-cmd --list-services 2>/dev/null | grep -q '\bcockpit\b'; then
-            fw_status="✅ Habilitada (servicio cockpit en Firewalld)"
+        local fw_services
+        if fw_services=$(firewall-cmd --list-services 2>/dev/null); then
+            if echo "$fw_services" | grep -qw 'cockpit'; then
+                fw_status="✅ Habilitada (servicio cockpit en Firewalld)"
+            else
+                fw_status="⚠️ Firewalld activo pero regla 'cockpit' no permitida"
+            fi
         else
-            fw_status="⚠️ Firewalld activo pero regla 'cockpit' no permitida"
+            fw_status="💡 Firewalld activo (ejecuta con sudo para verificar regla 'cockpit')"
         fi
     fi
     echo "• Regla de Firewall:     $fw_status"

@@ -83,44 +83,48 @@ else
     )
 fi
 
-# 3. Establecer Ptyxis como terminal por defecto en Nautilus
-echo "⚙️ [3/6] Configurando Ptyxis como terminal por defecto en Nautilus..."
-gsettings set com.github.stunkymonkey.nautilus-open-any-terminal terminal ptyxis
-gsettings set com.github.stunkymonkey.nautilus-open-any-terminal new-tab true
+if command -v gsettings &>/dev/null; then
+    # 3. Establecer Ptyxis como terminal por defecto en Nautilus
+    echo "⚙️ [3/6] Configurando Ptyxis como terminal por defecto en Nautilus..."
+    gsettings set com.github.stunkymonkey.nautilus-open-any-terminal terminal ptyxis 2>/dev/null || true
+    gsettings set com.github.stunkymonkey.nautilus-open-any-terminal new-tab true 2>/dev/null || true
 
-# 4. Configurar atajo de teclado para abrir Ptyxis (Ctrl + Alt + T)
-echo "⌨️ [4/6] Configurando atajo de teclado (Ctrl+Alt+T)..."
-KEYBINDINGS=$(gsettings get org.gnome.settings-daemon.plugins.media-keys custom-keybindings 2>/dev/null || echo "@as []")
-NEW_BINDING="'/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/ptyxis/'"
+    # 4. Configurar atajo de teclado para abrir Ptyxis (Ctrl + Alt + T)
+    echo "⌨️ [4/6] Configurando atajo de teclado (Ctrl+Alt+T)..."
+    KEYBINDINGS=$(gsettings get org.gnome.settings-daemon.plugins.media-keys custom-keybindings 2>/dev/null || echo "@as []")
+    NEW_BINDING="'/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/ptyxis/'"
 
-if [[ "$KEYBINDINGS" == "@as []" ]] || [[ -z "$KEYBINDINGS" ]]; then
-    # Si no hay atajos previos, creamos el array con el nuestro
-    gsettings set org.gnome.settings-daemon.plugins.media-keys custom-keybindings "[$NEW_BINDING]"
-elif [[ "$KEYBINDINGS" != *"$NEW_BINDING"* ]]; then
-    # Si existen otros atajos pero no el nuestro, lo añadimos al final
-    UPDATED_BINDINGS="${KEYBINDINGS%\]}, $NEW_BINDING]"
-    gsettings set org.gnome.settings-daemon.plugins.media-keys custom-keybindings "$UPDATED_BINDINGS"
+    if [[ "$KEYBINDINGS" == "@as []" ]] || [[ -z "$KEYBINDINGS" ]]; then
+        # Si no hay atajos previos, creamos el array con el nuestro
+        gsettings set org.gnome.settings-daemon.plugins.media-keys custom-keybindings "[$NEW_BINDING]" 2>/dev/null || true
+    elif [[ "$KEYBINDINGS" != *"$NEW_BINDING"* ]]; then
+        # Si existen otros atajos pero no el nuestro, lo añadimos al final
+        UPDATED_BINDINGS="${KEYBINDINGS%\]}, $NEW_BINDING]"
+        gsettings set org.gnome.settings-daemon.plugins.media-keys custom-keybindings "$UPDATED_BINDINGS" 2>/dev/null || true
+    fi
+
+    # Definir las propiedades del atajo de Ptyxis
+    gsettings set org.gnome.settings-daemon.plugins.media-keys.custom-keybinding:/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/ptyxis/ name 'Abrir Ptyxis' 2>/dev/null || true
+    gsettings set org.gnome.settings-daemon.plugins.media-keys.custom-keybinding:/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/ptyxis/ command 'ptyxis' 2>/dev/null || true
+    gsettings set org.gnome.settings-daemon.plugins.media-keys.custom-keybinding:/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/ptyxis/ binding '<Primary><Alt>t' 2>/dev/null || true
+
+    # 5. Configurar apariencia de Ptyxis (Moderno y Transparente)
+    echo "🎨 [5/6] Aplicando configuración estética a Ptyxis (tema oscuro y transparencia)..."
+    # Obtener el UUID del perfil por defecto
+    PROFILE_UUID=$(gsettings get org.gnome.Ptyxis default-profile-uuid 2>/dev/null | tr -d "'" || true)
+
+    if [ -n "$PROFILE_UUID" ]; then
+        # Configurar opacidad al 85% (ligeramente transparente)
+        gsettings set "org.gnome.Ptyxis.Profile:/org/gnome/Ptyxis/Profiles/${PROFILE_UUID}/" opacity 0.85 2>/dev/null || true
+    fi
+
+    # Forzar interfaz oscura para un look más moderno
+    gsettings set org.gnome.Ptyxis interface-style 'dark' 2>/dev/null || true
+    # Ocultar la barra de desplazamiento para un diseño más limpio y minimalista
+    gsettings set org.gnome.Ptyxis scrollbar-policy 'never' 2>/dev/null || true
+else
+    echo "⚠️ gsettings no está disponible. Saltando configuración de esquema GNOME/Ptyxis."
 fi
-
-# Definir las propiedades del atajo de Ptyxis
-gsettings set org.gnome.settings-daemon.plugins.media-keys.custom-keybinding:/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/ptyxis/ name 'Abrir Ptyxis'
-gsettings set org.gnome.settings-daemon.plugins.media-keys.custom-keybinding:/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/ptyxis/ command 'ptyxis'
-gsettings set org.gnome.settings-daemon.plugins.media-keys.custom-keybinding:/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/ptyxis/ binding '<Primary><Alt>t'
-
-# 5. Configurar apariencia de Ptyxis (Moderno y Transparente)
-echo "🎨 [5/6] Aplicando configuración estética a Ptyxis (tema oscuro y transparencia)..."
-# Obtener el UUID del perfil por defecto
-PROFILE_UUID=$(gsettings get org.gnome.Ptyxis default-profile-uuid 2>/dev/null | tr -d "'" || true)
-
-if [ -n "$PROFILE_UUID" ]; then
-    # Configurar opacidad al 85% (ligeramente transparente)
-    gsettings set "org.gnome.Ptyxis.Profile:/org/gnome/Ptyxis/Profiles/${PROFILE_UUID}/" opacity 0.85 || true
-fi
-
-# Forzar interfaz oscura para un look más moderno
-gsettings set org.gnome.Ptyxis interface-style 'dark' || true
-# Ocultar la barra de desplazamiento para un diseño más limpio y minimalista
-gsettings set org.gnome.Ptyxis scrollbar-policy 'never' || true
 
 # 6. Reiniciar Nautilus si está corriendo para aplicar los cambios
 echo "🔄 [6/6] Recargando Nautilus si está activo..."

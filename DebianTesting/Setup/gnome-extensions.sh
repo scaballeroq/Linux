@@ -51,9 +51,8 @@ fi
 # =============================================================================
 # 1. INSTALACIÓN DE DEPENDENCIAS BASE Y EXTENSIONES DISPONIBLES EN DEBIAN (APT)
 # =============================================================================
-echo "ℹ️ [1/3] Actualizando repositorios e instalando herramientas base y extensiones desde APT..."
+echo "ℹ️ [1/3] Verificando herramientas base y extensiones disponibles en APT..."
 
-$SUDO apt-get update -qq
 export DEBIAN_FRONTEND=noninteractive
 
 # Herramientas base para gestión de extensiones
@@ -80,9 +79,22 @@ DEBIAN_EXTENSIONS=(
     gnome-shell-extension-dashtodock
 )
 
+MISSING_PKGS=()
 for pkg in "${BASE_TOOLS[@]}" "${DEBIAN_EXTENSIONS[@]}"; do
-    $SUDO apt-get install -y -qq "$pkg" 2>/dev/null || echo "⚠️ Paquete opcional no disponible en APT: $pkg"
+    if ! dpkg-query -W -f='${Status}' "$pkg" 2>/dev/null | grep -q "install ok installed"; then
+        MISSING_PKGS+=("$pkg")
+    fi
 done
+
+if [ ${#MISSING_PKGS[@]} -gt 0 ]; then
+    echo "📦 Instalando paquetes faltantes vía APT (${MISSING_PKGS[*]})..."
+    $SUDO apt-get update -qq
+    for pkg in "${MISSING_PKGS[@]}"; do
+        $SUDO apt-get install -y -qq "$pkg" 2>/dev/null || echo "⚠️ Paquete opcional no disponible en APT: $pkg"
+    done
+else
+    echo "✅ Herramientas base y extensiones APT ya están instaladas."
+fi
 
 # Asegurar disponibilidad de gext (gnome-extensions-cli) de forma idempotente respetando PEP 668
 export PATH="$HOME/.local/bin:$PATH"
@@ -102,24 +114,50 @@ fi
 # 5. Clipboard Indicator (ID: 779)
 # 6. Tiling Shell (ID: 7065)
 # 7. Weather O'Clock (ID: 5470)
-EGO_EXTENSION_IDS=(1262 36 355 5940 779 7065 5470)
+# Mapa ID -> UUID conocido para evitar descargas/consultas HTTP redundantes si ya existen
+EGO_MAP=(
+    "1262:BingWallpaper@ineffable-gmail.com"
+    "36:lockkeys@vaina.lt"
+    "355:status-area-horizontal-spacing@mathematical.coffee.gmail.com"
+    "5940:quick-settings-audio-panel@rayzeq.github.io"
+    "779:clipboard-indicator@tudmotu.com"
+    "7065:tilingshell@ferrarodomenico.com"
+    "5470:weatheroclock@CleoMenezesJr.github.io"
+)
 
-echo "ℹ️ [2/3] Instalando extensiones restantes desde extensions.gnome.org (IDs: ${EGO_EXTENSION_IDS[*]})..."
+EXT_LOCAL_DIR="$HOME/.local/share/gnome-shell/extensions"
+MISSING_EGO_IDS=()
+for entry in "${EGO_MAP[@]}"; do
+    ext_id="${entry%%:*}"
+    ext_uuid="${entry##*:}"
+    if [ -d "$EXT_LOCAL_DIR/$ext_uuid" ]; then
+        if [ -d "$EXT_LOCAL_DIR/$ext_uuid/schemas" ] && [ ! -f "$EXT_LOCAL_DIR/$ext_uuid/schemas/gschemas.compiled" ]; then
+            glib-compile-schemas "$EXT_LOCAL_DIR/$ext_uuid/schemas" 2>/dev/null || true
+        fi
+        echo "✅ Ya instalada: $ext_uuid"
+    else
+        MISSING_EGO_IDS+=("$ext_id")
+    fi
+done
 
-if command -v gext &> /dev/null; then
-    echo "ℹ️ Utilizando gext (CLI oficial de GNOME Extensions)..."
-    gext install "${EGO_EXTENSION_IDS[@]}" || true
-fi
+if [ ${#MISSING_EGO_IDS[@]} -gt 0 ]; then
+    echo "ℹ️ [2/3] Instalando extensiones faltantes desde extensions.gnome.org (IDs: ${MISSING_EGO_IDS[*]})..."
 
-# Fallback e instalador nativo con compilación de esquemas GSettings en Python (idempotente)
-python3 - <<'PYEOF'
+    if command -v gext &> /dev/null; then
+        echo "ℹ️ Utilizando gext (CLI oficial de GNOME Extensions)..."
+        gext install "${MISSING_EGO_IDS[@]}" || true
+    fi
+
+    # Fallback e instalador nativo con compilación de esquemas GSettings en Python (idempotente)
+    python3 - "${MISSING_EGO_IDS[@]}" <<'PYEOF'
 import json
 import os
+import sys
 import subprocess
 import tempfile
 import urllib.request
 
-ego_extension_ids = [1262, 36, 355, 5940, 779, 7065, 5470]
+ego_extension_ids = [int(x) for x in sys.argv[1:]]
 
 home_dir = os.path.expanduser("~")
 target_base_dir = os.path.join(home_dir, ".local/share/gnome-shell/extensions")
@@ -192,6 +230,9 @@ for ext_id in ego_extension_ids:
         print(f"⚠️ Error al procesar extensión ID {ext_id}: {e}")
 
 PYEOF
+else
+    echo "✅ [2/3] Todas las extensiones de extensions.gnome.org ya están instaladas."
+fi
 
 # =============================================================================
 # 3. HABILITACIÓN DE TODAS LAS EXTENSIONES SELECCIONADAS

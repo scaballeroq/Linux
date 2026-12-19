@@ -84,6 +84,7 @@ disable_ligatures never
 # --- Transparencia y Opacidad ---
 background_opacity         0.85
 dynamic_background_opacity yes
+# Nota: background_blur aplica en compositores con soporte (KDE/Hyprland/macOS); en GNOME Mutter se ignora
 background_blur            20
 
 # --- Ventana y Márgenes ---
@@ -198,11 +199,11 @@ NAUTILUS_SCRIPTS_DIR="$HOME/.local/share/nautilus/scripts"
 mkdir -p "$NAUTILUS_SCRIPTS_DIR"
 cat <<'EOF' > "$NAUTILUS_SCRIPTS_DIR/Abrir en Kitty"
 #!/usr/bin/env bash
-if [ -n "${NAUTILUS_SCRIPT_CURRENT_URI:-}" ]; then
+if [[ "${NAUTILUS_SCRIPT_CURRENT_URI:-}" == file://* ]]; then
     TARGET_DIR=$(python3 -c 'import urllib.parse, sys; print(urllib.parse.unquote(sys.argv[1]).removeprefix("file://"))' "$NAUTILUS_SCRIPT_CURRENT_URI")
-    kitty --directory "$TARGET_DIR" &
+    kitty --directory "$TARGET_DIR" >/dev/null 2>&1 &
 else
-    kitty &
+    kitty >/dev/null 2>&1 &
 fi
 EOF
 chmod +x "$NAUTILUS_SCRIPTS_DIR/Abrir en Kitty"

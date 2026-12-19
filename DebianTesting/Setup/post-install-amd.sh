@@ -18,6 +18,17 @@ install_apt_packages() {
     done
 }
 
+# Helper para ejecutar systemctl --user incluso si el script se lanzó con sudo
+run_user_systemctl() {
+    if [ "$EUID" -eq 0 ] && [ -n "${SUDO_USER:-}" ] && [ "$SUDO_USER" != "root" ]; then
+        local uid
+        uid=$(id -u "$SUDO_USER")
+        sudo -u "$SUDO_USER" XDG_RUNTIME_DIR="/run/user/$uid" systemctl --user "$@" 2>/dev/null || true
+    elif [ "$EUID" -ne 0 ]; then
+        systemctl --user "$@" 2>/dev/null || true
+    fi
+}
+
 show_help() {
     cat <<EOF
 🚀 Post-Instalación Debian 14 Testing (Forky) + GNOME - AMD Ryzen
@@ -89,18 +100,18 @@ fi
 
 # 3. Kernel Linux, Firmware y Microcódigo específico para AMD
 echo "ℹ️ Instalando Kernel Linux, Firmware oficial y Microcódigo para AMD Ryzen..."
-sudo apt install -y \
+$SUDO apt-get install -y \
     linux-image-amd64 \
     linux-headers-amd64 \
     firmware-linux \
     firmware-linux-nonfree \
     firmware-misc-nonfree \
     firmware-amd-graphics \
-    amd64-microcode 2>/dev/null || sudo apt install -y linux-image-amd64 linux-headers-amd64 firmware-linux-nonfree amd64-microcode 2>/dev/null || true
+    amd64-microcode 2>/dev/null || $SUDO apt-get install -y linux-image-amd64 linux-headers-amd64 firmware-linux-nonfree amd64-microcode 2>/dev/null || true
 
 # 4. Stack Gráfico y Aceleración HW para AMD (Mesa / RADV / VA-API / VDPAU / Vulkan)
 echo "ℹ️ Instalando controladores gráficos AMD Mesa (RADV/RadeonSI) y aceleración de hardware..."
-sudo apt install -y \
+$SUDO apt-get install -y \
     mesa-va-drivers \
     mesa-vdpau-drivers \
     mesa-vulkan-drivers \
@@ -109,11 +120,11 @@ sudo apt install -y \
     va-driver-all \
     vulkan-tools \
     vainfo \
-    radeontop 2>/dev/null || sudo apt install -y mesa-va-drivers mesa-vdpau-drivers mesa-vulkan-drivers mesa-utils vainfo || true
+    radeontop 2>/dev/null || $SUDO apt-get install -y mesa-va-drivers mesa-vdpau-drivers mesa-vulkan-drivers mesa-utils vainfo || true
 
 # 5. Codecs Multimedia y FFmpeg
 echo "ℹ️ Instalando FFmpeg y codecs multimedia de alto rendimiento..."
-sudo apt install -y \
+$SUDO apt-get install -y \
     ffmpeg \
     libavcodec-extra \
     gstreamer1.0-plugins-base \
@@ -124,14 +135,14 @@ sudo apt install -y \
 
 # 6. Sistema de Audio de Alta Fidelidad (PipeWire + WirePlumber)
 echo "ℹ️ Habilitando servidor de audio moderno PipeWire y WirePlumber..."
-sudo apt install -y \
+$SUDO apt-get install -y \
     pipewire \
     pipewire-alsa \
     pipewire-pulse \
     pipewire-jack \
     wireplumber 2>/dev/null || true
 
-systemctl --user enable --now pipewire pipewire-pulse wireplumber 2>/dev/null || true
+run_user_systemctl enable --now pipewire pipewire-pulse wireplumber
 
 # 7. Entorno de Escritorio GNOME y Aplicaciones Base
 echo "ℹ️ Instalando componentes y utilidades base de GNOME..."

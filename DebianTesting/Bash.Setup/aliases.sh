@@ -1,5 +1,5 @@
 # =============================================================================
-# ARCHIVO DE ALIASES (aliases.sh) - Adaptado para Debian
+# ARCHIVO DE ALIASES (aliases.sh) - Adaptado para Debian Testing (Forky)
 # =============================================================================
 # Este archivo contiene atajos (aliases) para comandos utilizados frecuentemente.
 
@@ -32,9 +32,10 @@ alias chown='chown --preserve-root'
 alias chmod='chmod --preserve-root'
 alias chgrp='chgrp --preserve-root'
 
-# 4. GESTIÓN DE PAQUETES (APT)
+# 4. GESTIÓN DE PAQUETES (APT - Debian Testing)
 alias update='sudo apt update'
-alias upgrade='sudo apt full-upgrade -y'
+# Sin -y en full-upgrade para supervisar paquetes eliminados en transiciones de Testing
+alias upgrade='sudo apt full-upgrade'
 alias install='sudo apt install'
 alias remove='sudo apt remove'
 alias search='apt search'
@@ -51,7 +52,6 @@ elif command -v bat &> /dev/null; then
     alias less='bat'
 fi
 
-# Reemplazos si las herramientas están instaladas
 command -v duf &> /dev/null && alias df='duf'
 command -v du-dust &> /dev/null && alias du='du-dust'
 command -v dust &> /dev/null && alias du='dust'
@@ -60,7 +60,7 @@ command -v btm &> /dev/null && alias top='btm'
 
 # 6. VARIOS Y CONTROL DE KERNEL
 alias ports='sudo ss -tulanp'
-alias myip='curl -s ifconfig.me'
+alias myip='curl -fsSL --max-time 5 ifconfig.me'
 alias reload='source ~/.bashrc'
 alias edit-bashrc='${EDITOR:-nano} ~/.bashrc'
 alias edit-aliases='${EDITOR:-nano} ~/.bashrc.d/aliases.sh'
@@ -70,15 +70,21 @@ alias sysinfo='ff'
 
 # Comprobar versión de kernel activo vs última versión en kernel.org
 check-kernel-update() {
-    local active_kernel
+    local active_kernel latest_kernel
     active_kernel=$(uname -r)
-    local latest_kernel
-    latest_kernel=$(curl -fsSL --max-time 5 https://www.kernel.org/releases.json 2>/dev/null | python3 -c "import sys, json; data=json.load(sys.stdin); print(data.get('latest_link', {}).get('version', 'Desconocido'))" 2>/dev/null || echo "Desconocido")
+    latest_kernel=$(curl -fsSL --max-time 5 https://www.kernel.org/releases.json 2>/dev/null \
+        | python3 -c "import sys, json; data=json.load(sys.stdin); print(data.get('latest_link', {}).get('version', 'Desconocido'))" 2>/dev/null \
+        || echo "Desconocido")
+
     echo "================================================================="
     echo "🐧 Kernel activo en el sistema:  $active_kernel"
     echo "📌 Última versión en Kernel.org: v$latest_kernel"
     echo "================================================================="
-    if [[ "$active_kernel" != *"$latest_kernel"* ]]; then
+
+    if [[ "$latest_kernel" == "Desconocido" ]] || [[ -z "$latest_kernel" ]]; then
+        echo "⚠️  No se pudo consultar kernel.org (sin conexión o tiempo agotado)."
+        return 1
+    elif [[ "$active_kernel" != *"$latest_kernel"* ]]; then
         echo "💡 Hay una versión más reciente disponible. Para actualizar ejecuta:"
         echo "   just build-kernel"
     else
@@ -94,9 +100,9 @@ alias vmstop='virsh shutdown'
 alias vminfo='virsh dominfo'
 
 # 8. IDEs
-alias update-antigravity='sudo "$UPDATE_ANTIGRAVITY_PATH"'
-alias update-antigravity-ide='sudo "$UPDATE_ANTIGRAVITY_IDE_PATH"'
+alias update-antigravity='sudo "${UPDATE_ANTIGRAVITY_PATH:-/usr/local/bin/update-antigravity}"'
+alias update-antigravity-ide='sudo "${UPDATE_ANTIGRAVITY_IDE_PATH:-/usr/local/bin/update-antigravity-ide}"'
 
-if [[ $- == *i* ]]; then
-    echo "✅ Aliases modernizados cargados (APT, Kernel-Check, Rust tools, Git, Seguridad)"
+if [[ $- == *i* ]] && [ -z "${BASH_SETUP_QUIET:-}" ]; then
+    echo "✅ Aliases modernizados cargados (APT, Kernel-Check, Rust tools, Seguridad)"
 fi

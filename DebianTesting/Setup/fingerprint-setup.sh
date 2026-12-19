@@ -3,21 +3,69 @@
 
 set -euo pipefail
 
+if [ "$EUID" -ne 0 ]; then
+    SUDO="sudo"
+else
+    SUDO=""
+fi
+export DEBIAN_FRONTEND=noninteractive
+
+show_help() {
+    cat <<EOF
+👆 Configurador de Huella Dactilar (fprintd) - Debian Testing + GNOME
+
+Uso:
+  $0 [OPCIÓN]
+
+Opciones:
+  (sin argumentos)  Instala fprintd, habilita PAM (sudo/polkit/pam-auth-update) y permite enrolar huella.
+  --status, -s      Muestra el estado de fprintd, PAM y lector de huellas detectado.
+  --help, -h        Muestra este mensaje de ayuda.
+EOF
+}
+
+show_status() {
+    echo "================================================================="
+    echo "🔍 ESTADO DE HUELLA DACTILAR (fprintd) - DEBIAN TESTING"
+    echo "================================================================="
+    echo "• Servicio fprintd:  $(systemctl is-active fprintd.service 2>/dev/null || echo 'inactivo')"
+    echo "• PAM sudo:          $(grep -q 'pam_fprintd.so' /etc/pam.d/sudo 2>/dev/null && echo '✅ Habilitado' || echo '❌ No')"
+    echo "• PAM polkit-1:      $(grep -q 'pam_fprintd.so' /etc/pam.d/polkit-1 2>/dev/null && echo '✅ Habilitado' || echo '❌ No')"
+    local user_target="${SUDO_USER:-$USER}"
+    if command -v fprintd-list &>/dev/null; then
+        echo "• Huellas ($user_target):"
+        fprintd-list "$user_target" 2>/dev/null | sed 's/^/  /' || echo "  ⚠️ No se pudo consultar fprintd-list"
+    else
+        echo "• fprintd-list:      ❌ No instalado"
+    fi
+    echo "================================================================="
+}
+
+case "${1:-}" in
+    --status|-s|status) show_status; exit 0 ;;
+    --help|-h|help) show_help; exit 0 ;;
+esac
+
+if [ "$EUID" -ne 0 ] && ! command -v sudo &>/dev/null; then
+    echo "❌ Error: 'sudo' no está disponible."
+    exit 1
+fi
+
 echo "🚀 Configurando desbloqueo y autenticación admin por huella dactilar en Debian Testing + GNOME..."
 
 # 1. Instalación de paquetes necesarios
-echo "ℹ️ Instalando fprintd, libpam-fprintd e imagemagick vía APT..."
-sudo apt update
-sudo apt install -y fprintd libpam-fprintd imagemagick
+echo "ℹ️ Instalando fprintd y libpam-fprintd vía APT..."
+$SUDO apt-get update -qq
+$SUDO apt-get install -y fprintd libpam-fprintd
 
 # 2. Habilitar servicio fprintd
 echo "ℹ️ Habilitando e iniciando servicio fprintd..."
-sudo systemctl enable --now fprintd.service || true
+$SUDO systemctl enable --now fprintd.service || true
 
 # 3. Configuración de PAM para sudo (autenticación admin en consola)
 echo "ℹ️ Configurando PAM para autenticación por huella en sudo (/etc/pam.d/sudo)..."
 if ! grep -q "pam_fprintd.so" /etc/pam.d/sudo; then
-    sudo sed -i '1s/^/auth       sufficient   pam_fprintd.so\n/' /etc/pam.d/sudo
+    $SUDO sed -i '1s/^/auth       sufficient   pam_fprintd.so\n/' /etc/pam.d/sudo
     echo "✅ Huella dactilar añadida a /etc/pam.d/sudo"
 else
     echo "✅ pam_fprintd.so ya está presente en /etc/pam.d/sudo"
@@ -27,7 +75,7 @@ fi
 if [ -f /etc/pam.d/polkit-1 ]; then
     echo "ℹ️ Configurando PAM para autenticación gráfica de administración (/etc/pam.d/polkit-1)..."
     if ! grep -q "pam_fprintd.so" /etc/pam.d/polkit-1; then
-        sudo sed -i '1s/^/auth       sufficient   pam_fprintd.so\n/' /etc/pam.d/polkit-1
+        $SUDO sed -i '1s/^/auth       sufficient   pam_fprintd.so\n/' /etc/pam.d/polkit-1
         echo "✅ Huella dactilar añadida a /etc/pam.d/polkit-1"
     else
         echo "✅ pam_fprintd.so ya está presente en /etc/pam.d/polkit-1"
@@ -36,7 +84,7 @@ fi
 
 # 5. Configurar pam-auth-update (PAM estándar de Debian)
 if command -v pam-auth-update &> /dev/null; then
-    sudo pam-auth-update --enable fprintd 2>/dev/null || true
+    $SUDO pam-auth-update --enable fprintd 2>/dev/null || true
 fi
 
 # 6. Comprobar lector de huellas dactilares detectado en USB

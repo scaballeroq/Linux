@@ -18,6 +18,17 @@ install_apt_packages() {
     done
 }
 
+# Helper para ejecutar systemctl --user incluso si el script se lanzó con sudo
+run_user_systemctl() {
+    if [ "$EUID" -eq 0 ] && [ -n "${SUDO_USER:-}" ] && [ "$SUDO_USER" != "root" ]; then
+        local uid
+        uid=$(id -u "$SUDO_USER")
+        sudo -u "$SUDO_USER" XDG_RUNTIME_DIR="/run/user/$uid" systemctl --user "$@" 2>/dev/null || true
+    elif [ "$EUID" -ne 0 ]; then
+        systemctl --user "$@" 2>/dev/null || true
+    fi
+}
+
 show_help() {
     cat <<EOF
 🚀 Post-Instalación Debian 14 Testing (Forky) + GNOME - Intel Core / Media Center
@@ -64,43 +75,44 @@ echo "================================================================="
 # 1. Habilitar Repositorios Extra (Contrib, Non-Free, Non-Free-Firmware)
 echo "ℹ️ Configurando repositorios contrib, non-free y non-free-firmware para $CODENAME..."
 
-sudo apt update
-sudo apt install -y curl ca-certificates gnupg lsb-release
+$SUDO apt-get update -qq
+$SUDO apt-get install -y curl ca-certificates gnupg lsb-release
 
 # Habilitar contrib, non-free y non-free-firmware en repositorios existentes (soporte para debian.sources DEB822 y sources.list clásico)
 if [ -f /etc/apt/sources.list.d/debian.sources ]; then
-    sudo sed -i -E '/^Components:/ { /main/!b; s/[[:space:]]+(contrib|non-free-firmware|non-free)//g; s/\bmain\b/main contrib non-free non-free-firmware/; }' /etc/apt/sources.list.d/debian.sources
+    $SUDO sed -i -E '/^Components:/ { /main/!b; s/[[:space:]]+(contrib|non-free-firmware|non-free)//g; s/\bmain\b/main contrib non-free non-free-firmware/; }' /etc/apt/sources.list.d/debian.sources
 fi
 if [ -f /etc/apt/sources.list ]; then
-    sudo sed -i -E '/^deb(-src)?[[:space:]]+/ { /main/!b; s/[[:space:]]+(contrib|non-free-firmware|non-free)//g; s/\bmain\b/main contrib non-free non-free-firmware/; }' /etc/apt/sources.list
+    $SUDO sed -i -E '/^deb(-src)?[[:space:]]+/ { /main/!b; s/[[:space:]]+(contrib|non-free-firmware|non-free)//g; s/\bmain\b/main contrib non-free non-free-firmware/; }' /etc/apt/sources.list
 fi
 
 echo "ℹ️ Debian Testing ($CODENAME) detectado: Aplicando full-upgrade para resolver transiciones."
-sudo apt update
-sudo apt full-upgrade -y
+$SUDO apt-get update -qq
+$SUDO apt-get full-upgrade -y
 
 # 2. Compresión de Memoria ZRAM (Optimizado para 8 GB RAM)
 echo "ℹ️ Instalando y configurando SWAP comprimida en RAM (ZRAM con ZSTD)..."
-sudo apt install -y zram-tools 2>/dev/null || true
+$SUDO apt-get install -y zram-tools 2>/dev/null || true
 if [ -f /etc/default/zramswap ]; then
-    sudo sed -i 's/^#*ALGORITHM=.*/ALGORITHM=zstd/' /etc/default/zramswap
-    sudo sed -i 's/^#*PERCENT=.*/PERCENT=50/' /etc/default/zramswap
-    sudo systemctl restart zramswap.service 2>/dev/null || true
+    $SUDO sed -i 's/^#*ALGORITHM=.*/ALGORITHM=zstd/' /etc/default/zramswap
+    $SUDO sed -i 's/^#*PERCENT=.*/PERCENT=50/' /etc/default/zramswap
+    $SUDO systemctl enable --now zramswap.service 2>/dev/null || true
+    $SUDO systemctl restart zramswap.service 2>/dev/null || true
 fi
 
 # 3. Kernel Linux, Firmware y Microcódigo Intel
 echo "ℹ️ Instalando Kernel Linux, Firmware oficial y Microcódigo Intel..."
-sudo apt install -y \
+$SUDO apt-get install -y \
     linux-image-amd64 \
     linux-headers-amd64 \
     firmware-linux \
     firmware-linux-nonfree \
     firmware-misc-nonfree \
-    intel-microcode 2>/dev/null || sudo apt install -y linux-image-amd64 linux-headers-amd64 firmware-linux-nonfree intel-microcode 2>/dev/null || true
+    intel-microcode 2>/dev/null || $SUDO apt-get install -y linux-image-amd64 linux-headers-amd64 firmware-linux-nonfree intel-microcode 2>/dev/null || true
 
 # 4. Stack Gráfico Intel y Aceleración HW por Video (VA-API Haswell / i965 / Intel HD 4600)
 echo "ℹ️ Instalando controladores gráficos Intel y aceleración de vídeo por hardware (i965 / VA-API / Mesa)..."
-sudo apt install -y \
+$SUDO apt-get install -y \
     i965-va-driver \
     i965-va-driver-shaders \
     intel-media-va-driver \
@@ -112,17 +124,17 @@ sudo apt install -y \
     mesa-utils \
     vulkan-tools \
     vainfo \
-    intel-gpu-tools 2>/dev/null || sudo apt install -y i965-va-driver intel-media-va-driver libgl1-mesa-dri mesa-utils vainfo || true
+    intel-gpu-tools 2>/dev/null || $SUDO apt-get install -y i965-va-driver intel-media-va-driver libgl1-mesa-dri mesa-utils vainfo || true
 
 # Configurar driver VA-API por defecto para Intel Haswell (Gen 7.5)
 if [ ! -f /etc/environment.d/90-intel-vaapi.conf ]; then
-    sudo mkdir -p /etc/environment.d
-    echo "LIBVA_DRIVER_NAME=i965" | sudo tee /etc/environment.d/90-intel-vaapi.conf > /dev/null
+    $SUDO mkdir -p /etc/environment.d
+    echo "LIBVA_DRIVER_NAME=i965" | $SUDO tee /etc/environment.d/90-intel-vaapi.conf > /dev/null
 fi
 
 # 5. Codecs Multimedia de Alto Rendimiento y Reproducción (Streaming / DRM)
 echo "ℹ️ Instalando FFmpeg y codecs multimedia para streaming y vídeo..."
-sudo apt install -y \
+$SUDO apt-get install -y \
     ffmpeg \
     libavcodec-extra \
     gstreamer1.0-plugins-base \
@@ -134,7 +146,7 @@ sudo apt install -y \
 
 # 6. Centro Multimedia (Kodi y complementos de streaming)
 echo "ℹ️ Instalando centro multimedia Kodi y complementos para streaming adaptativo..."
-sudo apt install -y \
+$SUDO apt-get install -y \
     kodi \
     kodi-inputstream-adaptive \
     kodi-inputstream-rtmp \
@@ -142,14 +154,14 @@ sudo apt install -y \
 
 # 7. Sistema de Audio de Alta Fidelidad (PipeWire + WirePlumber)
 echo "ℹ️ Habilitando servidor de audio moderno PipeWire y WirePlumber..."
-sudo apt install -y \
+$SUDO apt-get install -y \
     pipewire \
     pipewire-alsa \
     pipewire-pulse \
     pipewire-jack \
     wireplumber 2>/dev/null || true
 
-systemctl --user enable --now pipewire pipewire-pulse wireplumber 2>/dev/null || true
+run_user_systemctl enable --now pipewire pipewire-pulse wireplumber
 
 # 8. Entorno de Escritorio GNOME y Aplicaciones Base
 echo "ℹ️ Instalando componentes y utilidades base de GNOME..."

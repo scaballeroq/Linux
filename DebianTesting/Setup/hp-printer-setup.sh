@@ -3,6 +3,48 @@
 
 set -euo pipefail
 
+if [ "$EUID" -ne 0 ]; then
+    SUDO="sudo"
+else
+    SUDO=""
+fi
+export DEBIAN_FRONTEND=noninteractive
+
+show_help() {
+    cat <<EOF
+🖨️ Configurador de Impresora HP LaserJet Pro M15w - Debian Testing + GNOME
+
+Uso:
+  $0 [OPCIÓN]
+
+Opciones:
+  (sin argumentos)  Instala CUPS, HPLIP, añade usuario a lp/lpadmin y configura la impresora.
+  --status, -s      Muestra el estado de CUPS, impresoras configuradas y detección USB.
+  --help, -h        Muestra este mensaje de ayuda.
+EOF
+}
+
+show_status() {
+    echo "================================================================="
+    echo "🔍 ESTADO DE IMPRESIÓN CUPS / HP - DEBIAN TESTING"
+    echo "================================================================="
+    echo "• Servicio CUPS: $(systemctl is-active cups.service 2>/dev/null || echo 'inactivo')"
+    echo "• HPLIP:         $(command -v hp-setup &>/dev/null && echo '✅ Instalado' || echo '❌ No instalado')"
+    echo "• Impresoras:"
+    lpstat -p -d 2>/dev/null | sed 's/^/  /' || echo "  ℹ️ Sin impresoras configuradas"
+    echo "================================================================="
+}
+
+case "${1:-}" in
+    --status|-s|status) show_status; exit 0 ;;
+    --help|-h|help) show_help; exit 0 ;;
+esac
+
+if [ "$EUID" -ne 0 ] && ! command -v sudo &>/dev/null; then
+    echo "❌ Error: 'sudo' no está disponible."
+    exit 1
+fi
+
 echo "🚀 Iniciando configuración de impresora HP LaserJet Pro M15w (USB) en Debian Testing + GNOME..."
 
 # 1. Identificar usuario principal
@@ -10,8 +52,8 @@ TARGET_USER="${SUDO_USER:-$USER}"
 
 # 2. Instalación de paquetes necesarios (CUPS, HPLIP, herramientas GUI y utilidades USB)
 echo "ℹ️ Instalando paquetes de impresión (CUPS, HPLIP, HPLIP-GUI, system-config-printer)..."
-sudo apt update
-sudo apt install -y \
+$SUDO apt-get update -qq
+$SUDO apt-get install -y \
     cups \
     cups-client \
     cups-filters \
@@ -25,11 +67,11 @@ sudo apt install -y \
 
 # 3. Habilitar e iniciar servicio CUPS
 echo "ℹ️ Habilitando e iniciando el servicio CUPS..."
-sudo systemctl enable --now cups.service
+$SUDO systemctl enable --now cups.service
 
 # 4. Añadir usuario a los grupos de impresión lp y lpadmin
 echo "ℹ️ Añadiendo al usuario '$TARGET_USER' a los grupos lp y lpadmin..."
-sudo usermod -aG lp,lpadmin "$TARGET_USER"
+$SUDO usermod -aG lp,lpadmin "$TARGET_USER"
 
 # 5. Comprobación de detección de la impresora por USB
 echo "ℹ️ Verificando conexión USB de la impresora HP..."
@@ -55,7 +97,7 @@ INSTALL_PLUGIN="${INSTALL_PLUGIN:-s}"
 if [[ "$INSTALL_PLUGIN" =~ ^[Ss]$ ]]; then
     echo "ℹ️ Ejecutando instalador del plugin HP (sigue las instrucciones en pantalla)..."
     if command -v hp-plugin &> /dev/null; then
-        sudo hp-plugin -i || echo "⚠️ hp-plugin terminó con advertencias o requiere interacción manual."
+        $SUDO hp-plugin -i || echo "⚠️ hp-plugin terminó con advertencias o requiere interacción manual."
     fi
 else
     echo "ℹ️ Saltando la instalación del plugin. Puedes instalarlo más tarde ejecutando: sudo hp-plugin -i"
@@ -68,7 +110,7 @@ read -rp "¿Deseas lanzar 'hp-setup' en modo USB interactivo para agregar la col
 RUN_HP_SETUP="${RUN_HP_SETUP:-s}"
 
 if [[ "$RUN_HP_SETUP" =~ ^[Ss]$ ]]; then
-    sudo hp-setup -b usb -i || true
+    $SUDO hp-setup -b usb -i || true
 fi
 
 # 8. Mostrar resumen y estado de CUPS
