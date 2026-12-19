@@ -120,7 +120,7 @@ $SUDO apt-get install -y "${MEDIA_APPS[@]}"
 # Nota: 'flatpak' + 'gnome-software-plugin-flatpak' reemplazan a herramientas X11 obsoletas como synaptic
 echo "ℹ️ [5/5] Configurando Flatpak y repositorio oficial Flathub..."
 $SUDO apt-get install -y flatpak gnome-software gnome-software-plugin-flatpak
-flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo 2>/dev/null || true
+$SUDO flatpak remote-add --system --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo 2>/dev/null || true
 
 # 6. Temas e Iconos (Papirus)
 echo "ℹ️ Instalando tema de iconos Papirus..."

@@ -17,6 +17,7 @@ Opciones:
   (sin argumentos)   Auto-detecta el procesador (AMD o Intel) y ejecuta el instalador correspondiente.
   --amd, -a          Ejecuta la configuración optimizada para AMD Ryzen y Radeon Graphics.
   --intel, -i        Ejecuta la configuración optimizada para Intel Core (Haswell/i7-4790) + Multimedia (Kodi/Streaming).
+  --status, -s       Muestra el estado del sistema delegando al perfil detectado.
   --help, -h         Muestra este mensaje de ayuda.
 
 Scripts independientes disponibles:
@@ -35,6 +36,14 @@ if [ $# -gt 0 ]; then
         --intel|-i|intel)
             echo "⚡ Opción manual seleccionada: Intel Core / Media Center"
             exec "$SCRIPT_DIR/post-install-intel.sh"
+            ;;
+        --status|-s|status)
+            CPU_VENDOR=$(grep -m1 'vendor_id' /proc/cpuinfo | awk '{print $3}' || true)
+            if [ "$CPU_VENDOR" == "GenuineIntel" ]; then
+                exec "$SCRIPT_DIR/post-install-intel.sh" --status
+            else
+                exec "$SCRIPT_DIR/post-install-amd.sh" --status
+            fi
             ;;
         --help|-h|help)
             show_help

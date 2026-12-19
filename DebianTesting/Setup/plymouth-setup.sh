@@ -35,6 +35,7 @@ Opciones:
   (sin argumentos)       Instala paquetes necesarios y activa el tema por defecto ('bgrt' o 'ceratopsian')
   <nombre_tema>          Configura y activa el tema indicado (ej: bgrt, ceratopsian, spinner, emerald)
   -l, --list, list       Muestra los temas de Plymouth disponibles e instalados
+  -s, --status, status   Muestra el tema activo y configuración de Plymouth/GRUB
   -p, --preview [tema]   Previsualiza el tema de Plymouth en el escritorio durante 6 segundos
   -d, --disable          Desactiva Plymouth y restaura el arranque en texto
   -h, --help             Muestra esta ayuda
@@ -223,12 +224,29 @@ EOF
     echo "================================================================="
 }
 
+show_status() {
+    echo "================================================================="
+    echo "🔍 ESTADO DE PLYMOUTH - DEBIAN TESTING"
+    echo "================================================================="
+    local current_theme="no configurado"
+    if command -v plymouth-set-default-theme &>/dev/null || [ -x /usr/sbin/plymouth-set-default-theme ]; then
+        current_theme=$(/usr/sbin/plymouth-set-default-theme 2>/dev/null || echo "ninguno")
+    fi
+    echo "• Plymouth instalado: $(command -v plymouth &>/dev/null && echo '✅ Sí' || echo '❌ No')"
+    echo "• Tema activo:        $current_theme"
+    echo "• GRUB splash config: $([ -f /etc/default/grub.d/99-plymouth.cfg ] && echo '✅ Presente' || echo '❌ No')"
+    echo "================================================================="
+}
+
 # Control de flujo principal según argumentos
 ACTION="${1:-}"
 
 case "$ACTION" in
     -h|--help|help)
         show_help
+        ;;
+    -s|--status|status)
+        show_status
         ;;
     -l|--list|list)
         list_themes

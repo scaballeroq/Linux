@@ -20,8 +20,9 @@ Uso:
   $0 [OPCIÓN]
 
 Opciones:
-  (sin argumentos)  Instala eza, bat, fzf, zoxide, ripgrep, fd-find, duf, tealdeer y Starship.
-  --status, -s      Muestra el estado de las herramientas y configuración de Starship.
+  (sin argumentos)  Instala eza, bat, fzf, zoxide, ripgrep, fd-find, duf, tealdeer, Starship y enlaza Bash.Setup.
+  --bash-setup      Solo enlaza Bash.Setup/*.sh en ~/.bashrc.d y configura su carga en ~/.bashrc.
+  --status, -s      Muestra el estado de las herramientas y configuración de Starship y ~/.bashrc.d.
   --help, -h        Muestra este mensaje de ayuda.
 EOF
 }
@@ -34,10 +35,44 @@ show_status() {
         printf "  • %-12s %s\n" "$cmd:" "$(command -v "$cmd" &>/dev/null && echo '✅ Instalado' || echo '❌ No')"
     done
     echo "  • starship.toml: $([ -f "$HOME/.config/starship.toml" ] && echo '✅ Configurado' || echo '❌ No')"
+    echo "  • ~/.bashrc.d:   $(grep -q 'bashrc.d' "$HOME/.bashrc" 2>/dev/null && echo '✅ Cargado en ~/.bashrc' || echo '❌ No cargado en ~/.bashrc')"
     echo "================================================================="
 }
 
+configure_bash_setup() {
+    local bash_setup_dir
+    bash_setup_dir="$(cd "$SCRIPT_DIR/../Bash.Setup" 2>/dev/null && pwd || true)"
+
+    mkdir -p "$HOME/.bashrc.d"
+
+    if [ -n "$bash_setup_dir" ] && [ -d "$bash_setup_dir" ]; then
+        echo "ℹ️ Enlazando scripts modulares de Bash.Setup en ~/.bashrc.d/..."
+        for f in "$bash_setup_dir"/*.sh; do
+            [ -e "$f" ] || continue
+            ln -sf "$f" "$HOME/.bashrc.d/$(basename "$f")"
+        done
+    fi
+
+    touch "$HOME/.bashrc"
+    if ! grep -q '\.bashrc\.d' "$HOME/.bashrc" 2>/dev/null; then
+        cat <<'EOF' >> "$HOME/.bashrc"
+
+# Cargar scripts modulares de ~/.bashrc.d/
+if [ -d "$HOME/.bashrc.d" ]; then
+    for _bashrc_script in "$HOME/.bashrc.d"/*.sh; do
+        [ -r "$_bashrc_script" ] && . "$_bashrc_script"
+    done
+    unset _bashrc_script
+fi
+EOF
+        echo "✅ Carga automática de ~/.bashrc.d/*.sh añadida a ~/.bashrc"
+    else
+        echo "✅ ~/.bashrc ya carga ~/.bashrc.d/"
+    fi
+}
+
 case "${1:-}" in
+    --bash-setup) configure_bash_setup; exit 0 ;;
     --status|-s|status) show_status; exit 0 ;;
     --help|-h|help) show_help; exit 0 ;;
 esac
@@ -83,5 +118,8 @@ mkdir -p "$HOME/.config"
 if [ -f "$SCRIPT_DIR/starship.toml" ]; then
     cp "$SCRIPT_DIR/starship.toml" "$HOME/.config/starship.toml"
 fi
+
+# Enlazar Bash.Setup/*.sh y asegurar carga automática en ~/.bashrc
+configure_bash_setup
 
 echo "✅ Instalación de shell moderna completada en Debian Testing."

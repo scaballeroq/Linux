@@ -1,11 +1,11 @@
 #!/bin/bash
-# gnome-settings.sh - Personalización de GNOME 51 vía CLI (gsettings) para Debian 14 (Forky)
+# gnome-settings.sh - Personalización de GNOME vía CLI (gsettings) para Debian 14 (Forky)
 
 set -euo pipefail
 
 show_help() {
     cat <<EOF
-🎨 Configurador de GNOME Shell 51 (Wayland) - Debian 14 Testing (Forky)
+🎨 Configurador de GNOME Shell (Wayland) - Debian 14 Testing (Forky)
 
 Uso:
   $0 [OPCIÓN]
@@ -36,7 +36,7 @@ case "${1:-}" in
     --help|-h|help) show_help; exit 0 ;;
 esac
 
-echo "🚀 Iniciando personalización de GNOME 51 (Wayland)..."
+echo "🚀 Iniciando personalización de GNOME (Wayland)..."
 
 if [[ "${XDG_CURRENT_DESKTOP:-}" == *"GNOME"* ]] || command -v gsettings &>/dev/null; then
     # 1. Formato de reloj (24h) y batería
@@ -60,12 +60,16 @@ if [[ "${XDG_CURRENT_DESKTOP:-}" == *"GNOME"* ]] || command -v gsettings &>/dev/
     gsettings set org.gnome.settings-daemon.plugins.color night-light-enabled true 2>/dev/null || true
     gsettings set org.gnome.settings-daemon.plugins.color night-light-temperature uint32 3500 2>/dev/null || true
 
-    # 5. Tema oscuro preferido y ergonomía Mutter (Wayland)
-    echo "ℹ️ Estableciendo esquema de color oscuro y ergonomía de ventanas..."
+    # 5. Tema oscuro preferido, ergonomía Mutter (Wayland) y multi-monitor
+    echo "ℹ️ Estableciendo esquema de color oscuro, privacidad y ergonomía de ventanas..."
     gsettings set org.gnome.desktop.interface color-scheme 'prefer-dark' 2>/dev/null || true
     gsettings set org.gnome.mutter center-new-windows true 2>/dev/null || true
+    gsettings set org.gnome.mutter dynamic-workspaces true 2>/dev/null || true
+    gsettings set org.gnome.mutter workspaces-only-on-primary true 2>/dev/null || true
+    gsettings set org.gnome.desktop.privacy remove-old-temp-files true 2>/dev/null || true
+    gsettings set org.gnome.desktop.privacy remove-old-trash-files true 2>/dev/null || true
 
-    # En GNOME 51 el escalado fraccional y VRR ya son nativos; solo aplicamos experimental-features si la clave existe en versiones anteriores
+    # En GNOME moderno el escalado fraccional y VRR suelen ser nativos; aplicamos experimental-features solo si la clave existe
     if gsettings list-keys org.gnome.mutter 2>/dev/null | grep -qx 'experimental-features'; then
         gsettings set org.gnome.mutter experimental-features "['scale-monitor-framebuffer', 'variable-refresh-rate']" 2>/dev/null || true
     fi

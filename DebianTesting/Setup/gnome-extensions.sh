@@ -1,12 +1,12 @@
 #!/bin/bash
-# gnome-extensions.sh - Instalación automatizada y limpia de extensiones de GNOME 51
+# gnome-extensions.sh - Instalación automatizada y limpia de extensiones de GNOME Shell
 # Combina paquetes oficiales de Debian 14 Testing (APT) y extensions.gnome.org (EGO) con compilación de esquemas GSettings
 
 set -euo pipefail
 
 show_help() {
     cat <<EOF
-🧩 Gestor de Extensiones de GNOME Shell 51 - Debian 14 Testing (Forky)
+🧩 Gestor de Extensiones de GNOME Shell (Wayland) - Debian 14 Testing (Forky)
 
 Uso:
   $0 [OPCIÓN]
@@ -96,11 +96,15 @@ else
     echo "✅ Herramientas base y extensiones APT ya están instaladas."
 fi
 
-# Asegurar disponibilidad de gext (gnome-extensions-cli) de forma idempotente respetando PEP 668
+# Asegurar disponibilidad de gext (gnome-extensions-cli) de forma idempotente respetando PEP 668 (uv preferido, pipx fallback)
 export PATH="$HOME/.local/bin:$PATH"
-if ! command -v gext &>/dev/null && command -v pipx &>/dev/null; then
-    pipx install gnome-extensions-cli 2>/dev/null || true
-    pipx ensurepath &>/dev/null || true
+if ! command -v gext &>/dev/null; then
+    if command -v uv &>/dev/null; then
+        uv tool install gnome-extensions-cli 2>/dev/null || true
+    elif command -v pipx &>/dev/null; then
+        pipx install gnome-extensions-cli 2>/dev/null || true
+        pipx ensurepath &>/dev/null || true
+    fi
 fi
 
 # =============================================================================

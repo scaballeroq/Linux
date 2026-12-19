@@ -8,8 +8,11 @@
 # Solo cargar si la sesión activa es GNOME
 [[ "${XDG_CURRENT_DESKTOP:-}" == *GNOME* ]] || return 0 2>/dev/null || exit 0
 
+_gnome_settings_self="$(readlink -f "${BASH_SOURCE[0]}" 2>/dev/null || printf '%s' "${BASH_SOURCE[0]}")"
+_debian_testing_root="$(cd "$(dirname "$_gnome_settings_self")/.." 2>/dev/null && pwd)"
 alias gnome-extensions-list='gnome-extensions list --enabled'
-alias gnome-apply-settings='~/Proyectos/Linux/DebianTesting/Setup/gnome-settings.sh'
+alias gnome-apply-settings='"$_debian_testing_root/Setup/gnome-settings.sh"'
+unset _gnome_settings_self _debian_testing_root
 
 alias gnome-night-light-on='gsettings set org.gnome.settings-daemon.plugins.color night-light-enabled true'
 alias gnome-night-light-off='gsettings set org.gnome.settings-daemon.plugins.color night-light-enabled false'

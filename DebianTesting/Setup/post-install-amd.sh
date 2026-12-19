@@ -48,6 +48,8 @@ show_status() {
     echo "🔍 ESTADO DEL SISTEMA - DEBIAN 14 (FORKY) AMD RYZEN"
     echo "================================================================="
     echo "• Kernel activo: $(uname -r)"
+    echo "• CPU Scaling:   $(cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_driver 2>/dev/null || echo 'n/a')"
+    echo "• Perfil energía:$(command -v powerprofilesctl &>/dev/null && powerprofilesctl get 2>/dev/null || echo ' n/a')"
     echo "• ZRAM:"
     zramctl 2>/dev/null || echo "  ⚠️ zramctl no disponible"
     echo "• PipeWire: $(systemctl --user is-active pipewire 2>/dev/null || echo 'inactivo')"
@@ -163,32 +165,19 @@ install_apt_packages \
     showtime \
     seahorse
 
-# 8. Integración de Flatpak & Flathub en GNOME Software
-echo "ℹ️ Configurando Flatpak y Flathub para GNOME Software..."
-install_apt_packages flatpak gnome-software gnome-software-plugin-flatpak
-flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo 2>/dev/null || true
-
-# 9. Software Esencial de Sistema
-echo "ℹ️ Instalando utilidades esenciales para Debian..."
+# 8. Hardware Firmware (UEFI/NVMe) y Utilidades Base
+echo "ℹ️ Instalando soporte de actualizaciones de firmware (fwupd) y utilidades NVMe/sistema..."
 install_apt_packages \
-    build-essential \
-    cmake \
-    curl \
-    btop \
-    htop \
-    inxi \
+    fwupd \
+    nvme-cli \
     fuse3 \
-    exfatprogs \
-    vlc \
-    gimp \
-    gparted \
-    7zip \
-    unrar \
-    zip \
-    unzip \
-    bzip2 \
-    xz-utils \
     fastfetch
+
+# 9. Aplicaciones esenciales, codecs multimedia y Flatpak (delegado a apps.sh para evitar duplicación)
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+if [ -x "$SCRIPT_DIR/apps.sh" ]; then
+    "$SCRIPT_DIR/apps.sh"
+fi
 
 # 10. Limpieza de Paquetes Antiguos
 echo "ℹ️ Limpiando paquetes obsoletos..."

@@ -58,8 +58,8 @@ echo "🚀 Configurando montaje automático de la partición Workspace..."
 PART_DEV=$(blkid -L "Workspace" 2>/dev/null || blkid -U "$KNOWN_UUID" 2>/dev/null || lsblk -no PATH,UUID 2>/dev/null | grep "$KNOWN_UUID" | awk '{print $1}' | head -n1 || true)
 
 if [ -z "$PART_DEV" ]; then
-    # Buscar una partición ext4/btrfs secundaria (distinta de la raíz /)
-    PART_DEV=$(lsblk -lno PATH,FSTYPE,MOUNTPOINT 2>/dev/null | grep -E "ext4|btrfs" | grep -v " /$" | awk '{print $1}' | head -n1 || true)
+    # Buscar una partición ext4/btrfs secundaria sin punto de montaje asignado
+    PART_DEV=$(lsblk -lno PATH,FSTYPE,MOUNTPOINT 2>/dev/null | awk '$2 ~ /^(ext4|btrfs)$/ && $3 == "" {print $1}' | head -n1 || true)
 fi
 
 if [ -z "$PART_DEV" ]; then

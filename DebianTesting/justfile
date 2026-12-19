@@ -1,12 +1,12 @@
 # DebianTesting Environment Configuration Justfile
-# (Debian 14 Testing Forky + GNOME 51 Wayland)
+# (Debian 14 Testing Forky + GNOME Wayland)
 
 # Instala todo el entorno por defecto (Auto-detección de CPU / Portátil AMD)
-setup-all: post-install workspace fingerprint tuning extensions plymouth shell security fonts virtualization mise cockpit ides git-setup languages yt-dlp fastfetch gnome ptyxis firefox
+setup-all: post-install workspace fingerprint tuning apps extensions plymouth shell security fonts apariencia virtualization mise cockpit ides git-setup languages yt-dlp fastfetch gnome ptyxis firefox
     echo "🚀 Entorno completo de DebianTesting (Debian Testing + GNOME) configurado. Por favor, reinicia el sistema."
 
 # Perfil completo para Portátil de desarrollo (AMD Ryzen + Huella + Virtualización)
-setup-laptop-amd: post-install-amd workspace fingerprint tuning extensions plymouth shell security fonts virtualization mise cockpit ides git-setup languages yt-dlp fastfetch gnome ptyxis firefox
+setup-laptop-amd: post-install-amd workspace fingerprint tuning apps extensions plymouth shell security fonts apariencia virtualization mise cockpit ides git-setup languages yt-dlp fastfetch gnome ptyxis firefox
     echo "🚀 Entorno Portátil AMD Ryzen configurado con éxito. Por favor, reinicia el sistema."
 
 # Perfil para Sobremesa Centro Multimedia (Intel Haswell / Media Center - Sin virtualización ni batería)
@@ -49,12 +49,18 @@ printer:
 tuning:
     ./Setup/debian-tuning.sh
 
-# Diagnóstico rápido del entorno (Firewalld, Cockpit, Sysctl/Tuning, GNOME)
+# Diagnóstico rápido del entorno
 status:
+    ./Setup/post-install.sh --status
     ./Setup/seguridad.sh --status
     ./Setup/cockpit.sh --status
     ./Setup/debian-tuning.sh --status
     ./Setup/gnome-settings.sh --status
+    ./Setup/gnome-extensions.sh --status
+    ./Setup/apariencia.sh --status
+    ./Setup/shell.sh --status
+    ./Setup/plymouth-setup.sh --status
+    ./Setup/fingerprint-setup.sh --status
 
 # Instalación automatizada de conectores y las 11 extensiones de GNOME
 extensions:
@@ -68,9 +74,13 @@ plymouth:
 apps:
     ./Setup/apps.sh
 
-# Utilidades de terminal y prompt (eza, bat, fzf, starship)
+# Utilidades de terminal, prompt Starship y configuración modular ~/.bashrc.d
 shell:
     ./Setup/shell.sh
+
+# Enlaza Bash.Setup/*.sh en ~/.bashrc.d y habilita su carga en ~/.bashrc
+bash-setup:
+    ./Setup/shell.sh --bash-setup
 
 # Seguridad para portátil y desarrollo (Firewalld + Sysctl Dev)
 security:
@@ -165,12 +175,8 @@ java:
     ./ProgrammingLanguages/java.sh
 
 # =============================================================================
-# HERRAMIENTAS DE IA
+# HERRAMIENTAS DE DESARROLLO WEB
 # =============================================================================
-
-# Gemini CLI
-gemini:
-    ./ProgrammingLanguages/gemini.sh
 
 # Angular CLI
 angular:

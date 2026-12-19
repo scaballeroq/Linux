@@ -81,7 +81,6 @@ EOF
 
 cat <<'EOF' > "$HOME/.config/gtk-4.0/settings.ini"
 [Settings]
-gtk-theme-name=Adwaita-dark
 gtk-icon-theme-name=Papirus-Dark
 gtk-application-prefer-dark-theme=1
 EOF

@@ -34,6 +34,7 @@ show_status() {
     echo "• fs.file-max:                  $(cat /proc/sys/fs/file-max 2>/dev/null || echo 'n/a')"
     echo "• vm.max_map_count:             $(cat /proc/sys/vm/max_map_count 2>/dev/null || echo 'n/a')"
     echo "• vm.swappiness:                $(cat /proc/sys/vm/swappiness 2>/dev/null || echo 'n/a')"
+    echo "• vm.page-cluster:              $(cat /proc/sys/vm/page-cluster 2>/dev/null || echo 'n/a')"
     echo "• Distrobox:                    $(command -v distrobox &>/dev/null && distrobox --version 2>/dev/null || echo '❌ No instalado')"
     echo "================================================================="
 }
@@ -55,13 +56,13 @@ echo "🚀 Iniciando optimización avanzada del sistema Debian Testing + GNOME..
 echo "ℹ️ Aplicando optimizaciones de kernel sysctl..."
 $SUDO mkdir -p /etc/sysctl.d
 cat <<'EOF' | $SUDO tee /etc/sysctl.d/99-debian-dev.conf > /dev/null
-# Optimizaciones de desarrollo para Debian Testing + GNOME
+# Optimizaciones de desarrollo y ZRAM para Debian Testing + GNOME
 fs.inotify.max_user_watches = 524288
 fs.inotify.max_user_instances = 1024
 fs.file-max = 2097152
 vm.max_map_count = 16777216
-vm.swappiness = 10
-net.ipv4.ip_unprivileged_port_start = 80
+vm.swappiness = 100
+vm.page-cluster = 0
 EOF
 
 $SUDO sysctl --system > /dev/null 2>&1 || true
