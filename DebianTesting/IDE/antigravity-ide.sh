@@ -1,33 +1,103 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+helper_path='/usr/local/bin/update-antigravity-ide'
+install_root='/opt/antigravity-ide'
+
+show_help() {
+  cat <<EOF
+Uso: $0 [OPCIÓN]
+
+Instala Google Antigravity IDE y su asistente de actualización (/usr/local/bin/update-antigravity-ide)
+en Debian Testing (Forky) con soporte Wayland nativo (--ozone-platform-hint=auto).
+
+Opciones:
+  (sin argumentos)    Instala dependencias faltantes, crea el helper e instala/actualiza el IDE.
+  --status, -s        Muestra la versión instalada y el estado del lanzador e icono.
+  --help, -h          Muestra esta ayuda.
+EOF
+}
+
+show_status() {
+  echo "=== Estado de Google Antigravity IDE ==="
+  if [ -f "$install_root/.linuxcapable-version" ]; then
+    echo "• Versión:      $(cat "$install_root/.linuxcapable-version")"
+  else
+    echo "• Versión:      no instalado"
+  fi
+  if [ -x /usr/local/bin/antigravity-ide ]; then
+    echo "• Lanzador:     $(readlink -f /usr/local/bin/antigravity-ide)"
+  else
+    echo "• Lanzador:     no encontrado"
+  fi
+  if [ -f /usr/share/applications/antigravity-ide.desktop ]; then
+    if grep -q -- '--ozone-platform-hint=auto' /usr/share/applications/antigravity-ide.desktop; then
+      echo "• Wayland flag: activo (--ozone-platform-hint=auto)"
+    else
+      echo "• Wayland flag: no configurado"
+    fi
+  fi
+  if [ -x "$helper_path" ]; then
+    echo "• Helper:       $helper_path"
+  fi
+}
+
+case "${1:-}" in
+  --help|-h)
+    show_help
+    exit 0
+    ;;
+  --status|-s)
+    show_status
+    exit 0
+    ;;
+  "") ;;
+  *)
+    echo "Opción desconocida: $1" >&2
+    show_help >&2
+    exit 1
+    ;;
+esac
+
 echo "=== Google Antigravity IDE Installer ==="
 
 # --- 1. Dependencies ---
-echo "[1/4] Installing dependencies..."
-sudo apt update -qq
-sudo apt install -y \
-  ca-certificates \
-  curl \
-  tar \
-  desktop-file-utils \
-  python3 \
-  libnss3 \
-  libatk1.0-0 \
-  libatk-bridge2.0-0 \
-  libcups2 \
-  libdrm2 \
-  libxkbcommon0 \
-  libxcomposite1 \
-  libxdamage1 \
-  libxrandr2 \
-  libgbm1 \
-  libasound2t64 \
+echo "[1/4] Checking dependencies..."
+DEPS=(
+  ca-certificates
+  curl
+  tar
+  desktop-file-utils
+  python3
+  libnss3
+  libatk1.0-0
+  libatk-bridge2.0-0
+  libcups2
+  libdrm2
+  libxkbcommon0
+  libxcomposite1
+  libxdamage1
+  libxrandr2
+  libgbm1
+  libasound2t64
   libsecret-1-0
+)
+missing_deps=()
+for pkg in "${DEPS[@]}"; do
+  if ! dpkg-query -W -f='${Status}' "$pkg" 2>/dev/null | grep -q "install ok installed"; then
+    missing_deps+=("$pkg")
+  fi
+done
+if [ "${#missing_deps[@]}" -gt 0 ]; then
+  echo "  Installing missing packages: ${missing_deps[*]}"
+  sudo apt-get update -qq
+  sudo apt-get install -y "${missing_deps[@]}"
+else
+  echo "  All dependencies already installed."
+fi
 
 # --- 2. Helper script ---
 echo "[2/4] Creating update helper..."
-helper_path='/usr/local/bin/update-antigravity-ide'
 helper_marker='# LinuxCapable-Managed: google-antigravity-ide-helper-v1'
 
 if [ -L "$helper_path" ] || { [ -e "$helper_path" ] && [ ! -f "$helper_path" ]; }; then
@@ -101,7 +171,7 @@ elif [ -f "$desktop_file" ]; then
 	desktop_preexisting=yes
 	if grep -Fqx "X-LinuxCapable-Managed=$managed_id" "$desktop_file"; then
 		:
-	elif grep -Fqx "Exec=$command_link %U" "$desktop_file" &&
+	elif { grep -Fqx "Exec=$command_link %U" "$desktop_file" || grep -Fqx "Exec=$command_link --ozone-platform-hint=auto %U" "$desktop_file"; } &&
 		grep -Fqx 'Icon=antigravity-ide' "$desktop_file" &&
 		grep -Fqx 'StartupWMClass=antigravity-ide' "$desktop_file"; then
 		desktop_legacy_owned=yes
@@ -284,10 +354,27 @@ fi
 installed_version=$(cat "$install_root/.linuxcapable-version" 2>/dev/null || true)
 desktop_matches=no
 if [ -f "$desktop_file" ] &&
-	grep -Fqx "Exec=$command_link %U" "$desktop_file" &&
+	grep -Fqx "Exec=$command_link --ozone-platform-hint=auto %U" "$desktop_file" &&
 	grep -q '^Icon=antigravity-ide$' "$desktop_file" &&
 	grep -q '^StartupWMClass=antigravity-ide$' "$desktop_file"; then
 	desktop_matches=yes
+fi
+if [ "$installed_version" = "$version" ] &&
+	[ -x "$expected_target" ] &&
+	[ -L "$command_link" ] &&
+	[ "$(readlink -f "$command_link")" = "$expected_target" ] &&
+	[ "$desktop_matches" = yes ] &&
+	[ -f "$icon_file" ]; then
+	if [ ! -f "$sandbox_path" ] || { [ ! -L "$sandbox_path" ] && [ "$(stat -c '%U:%G:%a' "$sandbox_path")" = "root:root:4755" ]; }; then
+		if [ "$root_legacy_owned" = yes ]; then
+			printf '%s\n' "$managed_id" >"$root_marker"
+		fi
+		if [ "$desktop_legacy_owned" = yes ]; then
+			printf 'X-LinuxCapable-Managed=%s\n' "$managed_id" >>"$desktop_file"
+		fi
+		printf 'Antigravity IDE %s is already installed at %s\n' "$version" "$install_root/$install_dir"
+		exit 0
+	fi
 fi
 
 printf 'Downloading Antigravity IDE %s for %s...\n' "$version" "$platform"
@@ -303,7 +390,7 @@ cat >"$desktop_staged" <<DESKTOP
 [Desktop Entry]
 Name=Antigravity IDE
 Comment=Google Antigravity IDE
-Exec=$command_link %U
+Exec=$command_link --ozone-platform-hint=auto %U
 Icon=antigravity-ide
 Terminal=false
 Type=Application

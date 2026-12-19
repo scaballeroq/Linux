@@ -1,18 +1,76 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-echo "=== Google Antigravity CLI Installer ==="
-
-# --- Dependencies ---
-echo "[1/3] Installing dependencies..."
-sudo apt update -qq
-sudo apt install -y curl
-
-# --- Initial CLI install ---
-echo "[2/3] Installing Antigravity CLI..."
 agy_file="$HOME/.local/bin/agy"
 marker_file="$HOME/.local/bin/.linuxcapable-antigravity-cli"
 marker_value='google-antigravity-cli-v1'
+helper_path="$HOME/.local/bin/update-antigravity-cli"
+
+show_help() {
+  cat <<EOF
+Uso: $0 [OPCIÓN]
+
+Instala y configura Google Antigravity CLI (agy) y su asistente de actualización
+en ~/.local/bin para Debian Testing (Forky).
+
+Opciones:
+  (sin argumentos)    Instala o actualiza agy y ~/.local/bin/update-antigravity-cli.
+  --status, -s        Muestra el estado de agy y del helper de actualización.
+  --help, -h          Muestra esta ayuda.
+EOF
+}
+
+show_status() {
+  echo "=== Estado de Google Antigravity CLI ==="
+  if [ -x "$agy_file" ]; then
+    echo "• agy:            $("$agy_file" --version 2>/dev/null || echo 'presente') ($agy_file)"
+  else
+    echo "• agy:            no instalado"
+  fi
+  if [ -x "$helper_path" ]; then
+    echo "• Update helper:  presente ($helper_path)"
+  else
+    echo "• Update helper:  no instalado"
+  fi
+}
+
+case "${1:-}" in
+  --help|-h)
+    show_help
+    exit 0
+    ;;
+  --status|-s)
+    show_status
+    exit 0
+    ;;
+  "") ;;
+  *)
+    echo "Opción desconocida: $1" >&2
+    show_help >&2
+    exit 1
+    ;;
+esac
+
+echo "=== Google Antigravity CLI Installer ==="
+
+# --- Dependencies ---
+echo "[1/3] Checking dependencies..."
+missing_deps=()
+for pkg in curl ca-certificates; do
+  if ! dpkg-query -W -f='${Status}' "$pkg" 2>/dev/null | grep -q "install ok installed"; then
+    missing_deps+=("$pkg")
+  fi
+done
+if [ "${#missing_deps[@]}" -gt 0 ]; then
+  echo "  Installing missing packages: ${missing_deps[*]}"
+  sudo apt-get update -qq
+  sudo apt-get install -y "${missing_deps[@]}"
+else
+  echo "  Dependencies already satisfied (no sudo needed)."
+fi
+
+# --- Initial CLI install ---
+echo "[2/3] Installing Antigravity CLI..."
 
 validate_agy() {
   local version help_output
@@ -65,7 +123,6 @@ export PATH="$HOME/.local/bin:$PATH"
 
 # --- Update helper ---
 echo "[3/3] Creating update helper..."
-helper_path="$HOME/.local/bin/update-antigravity-cli"
 helper_marker='# LinuxCapable-Managed: google-antigravity-cli-helper-v1'
 
 if [ -L "$helper_path" ]; then
