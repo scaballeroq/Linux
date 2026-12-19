@@ -10,7 +10,7 @@ mise:
 node:
     ./nodejs.sh
 
-# Python
+# Python y uv
 python:
     ./python.sh
 
@@ -30,10 +30,16 @@ java:
 angular:
     ./angular.sh
 
-# Gemini CLI
-gemini:
-    ./gemini.sh
+# Ver estado de todos los lenguajes y runtimes
+status:
+    ./mise.sh --status
+    ./nodejs.sh --status
+    ./python.sh --status
+    ./rust.sh --status
+    ./dotnet.sh --status
+    ./java.sh --status
+    ./angular.sh --status
 
 # Todos los lenguajes
-all: mise node python rust dotnet java angular gemini
+all: mise node python rust dotnet java angular
     echo "✅ Todos los lenguajes instalados."
