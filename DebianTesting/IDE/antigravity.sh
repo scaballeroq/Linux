@@ -547,7 +547,8 @@ is_managed_desktop() {
 	fi
 	if grep -Fqx "Exec=$COMMAND_LINK %U" "$DESKTOP_FILE" 2>/dev/null &&
 		grep -Fqx 'Icon=antigravity' "$DESKTOP_FILE" 2>/dev/null &&
-		grep -Fqx 'StartupWMClass=Antigravity' "$DESKTOP_FILE" 2>/dev/null; then
+		{ grep -Fqx 'StartupWMClass=antigravity-app' "$DESKTOP_FILE" 2>/dev/null ||
+			grep -Fqx 'StartupWMClass=Antigravity' "$DESKTOP_FILE" 2>/dev/null; }; then
 		return 0
 	fi
 	return 1
@@ -690,6 +691,9 @@ if [ "${ANTIGRAVITY_FORCE_X11:-0}" = "1" ]; then
 	if ! user_has_flag "--ozone-platform" ${all_explicit_args[@]+"${all_explicit_args[@]}"}; then
 		auto_flags+=("--ozone-platform=x11")
 	fi
+	if ! user_has_flag "--class" ${all_explicit_args[@]+"${all_explicit_args[@]}"}; then
+		auto_flags+=("--class=antigravity-app")
+	fi
 elif [ -n "${WAYLAND_DISPLAY:-}" ] || [ "${XDG_SESSION_TYPE:-}" = "wayland" ]; then
 	if ! user_has_flag "--ozone-platform" ${all_explicit_args[@]+"${all_explicit_args[@]}"} &&
 		! user_has_flag "--ozone-platform-hint" ${all_explicit_args[@]+"${all_explicit_args[@]}"}; then
@@ -768,7 +772,7 @@ Type=Application
 Categories=Development;IDE;
 Keywords=AI;Agent;IDE;Google;Code;Development;Antigravity;
 StartupNotify=true
-StartupWMClass=Antigravity
+StartupWMClass=antigravity-app
 Actions=safe-mode;
 X-Antigravity-Managed=$MANAGED_ID_V2
 X-LinuxCapable-Managed=$MANAGED_ID_V1
