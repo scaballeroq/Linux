@@ -17,9 +17,41 @@ log_info()  { echo -e "${YELLOW}[INFO]${NC} $1"; }
 log_ok()    { echo -e "${GREEN}[OK]${NC}   $1"; }
 log_error() { echo -e "${RED}[ERR]${NC}  $1"; }
 
+show_help() {
+    cat <<EOF
+Uso: $(basename "$0") [opcion]
+
+Configura la estructura de directorios de systemd para Quadlets de Podman
+e instala la red compartida global (proxy-net).
+
+Opciones:
+  --status    Muestra el estado de los directorios y unidades Quadlet
+  --help, -h  Muestra esta ayuda
+EOF
+}
+
+show_status() {
+    local systemd_dir="$HOME/.config/containers/systemd"
+    local systemd_global="$systemd_dir/global"
+
+    echo "=== Estado de Quadlets ==="
+    if command -v podman &>/dev/null; then
+        echo "Podman: $(podman --version)"
+    else
+        echo "Podman: no instalado"
+    fi
+    echo "Directorio proyectos: $([ -d "$systemd_dir" ] && echo "existe ($systemd_dir)" || echo "no existe")"
+    echo "Directorio global:    $([ -d "$systemd_global" ] && echo "existe ($systemd_global)" || echo "no existe")"
+
+    if [ -d "$systemd_global" ]; then
+        echo "Unidades globales instaladas:"
+        ls -1 "$systemd_global" 2>/dev/null | sed 's/^/  - /' || echo "  (ninguna)"
+    fi
+}
+
 require_podman() {
     if ! command -v podman &>/dev/null; then
-        log_error "Podman no esta instalado. Ejecuta primero: ./install/podman-install.sh"
+        log_error "Podman no esta instalado. Ejecuta primero: ./Podman/install/podman-install.sh"
         exit 1
     fi
 }
@@ -32,7 +64,7 @@ setup_systemd_dirs() {
 
     log_ok "Directorios creados:"
     echo "  ~/.config/containers/systemd/        -> proyectos activos"
-    echo "  ~/.config/containers/systemd/global/  -> servicios compartidos"
+    echo "  ~/.config/containers/systemd/global/ -> servicios compartidos"
 }
 
 setup_podman_dirs() {
@@ -49,39 +81,20 @@ setup_podman_dirs() {
     log_ok "Estructura lista en: $script_dir"
 }
 
-install_global_services() {
+install_global_network() {
     local script_dir
     script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
     local shared_dir="$script_dir/services-shared"
     local systemd_global="$HOME/.config/containers/systemd/global"
-    local socket_path="/run/user/$(id -u)/podman/podman.sock"
 
-    if [ ! -d "$shared_dir" ] || [ -z "$(ls -A "$shared_dir" 2>/dev/null)" ]; then
-        log_info "No hay servicios compartidos para instalar"
-        return 0
+    if [ -f "$shared_dir/proxy-net.network" ]; then
+        log_info "Instalando red compartida global (proxy-net)..."
+        cp "$shared_dir/proxy-net.network" "$systemd_global/proxy-net.network"
+        systemctl --user daemon-reload
+        log_ok "proxy-net.network -> global/"
     fi
 
-    log_info "Instalando servicios compartidos y redes globales..."
-
-    for file in "$shared_dir"/*.container "$shared_dir"/*.network "$shared_dir"/*.volume; do
-        [ -f "$file" ] || continue
-
-        local basename
-        basename="$(basename "$file")"
-        local target="$systemd_global/$basename"
-
-        # Reemplazar placeholder del socket path si aplica
-        if grep -q "__PODMAN_SOCKET__" "$file" 2>/dev/null; then
-            sed "s|__PODMAN_SOCKET__|$socket_path|g" "$file" > "$target"
-        else
-            cp "$file" "$target"
-        fi
-
-        log_ok "  $basename -> global/"
-    done
-
-    systemctl --user daemon-reload
-    log_ok "Servicios y redes compartidas instaladas (detenidos por defecto)"
+    log_info "Para instalar servicios globales bajo demanda usa: podman-utils install-global <servicio>"
 }
 
 verify_quadlets() {
@@ -111,6 +124,24 @@ verify_quadlets() {
 }
 
 main() {
+    case "${1:-}" in
+        --help|-h)
+            show_help
+            exit 0
+            ;;
+        --status)
+            show_status
+            exit 0
+            ;;
+        "")
+            ;;
+        *)
+            log_error "Opcion desconocida: $1"
+            show_help
+            exit 1
+            ;;
+    esac
+
     echo "============================================"
     echo "  Quadlets Setup"
     echo "============================================"
@@ -120,7 +151,7 @@ main() {
 
     setup_systemd_dirs
     setup_podman_dirs
-    install_global_services
+    install_global_network
     verify_quadlets
 }
 

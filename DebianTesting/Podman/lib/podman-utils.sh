@@ -23,6 +23,15 @@ log_ok()    { echo -e "${GREEN}[OK]${NC}   $1"; }
 log_error() { echo -e "${RED}[ERR]${NC}  $1"; }
 log_step()  { echo -e "${BLUE}>>${NC}    $1"; }
 
+validate_project_name() {
+    local project="$1"
+    if [[ ! "$project" =~ ^[a-z0-9][a-z0-9_-]*$ ]]; then
+        log_error "Nombre de proyecto invalido: '$project'"
+        log_error "Usa solo minusculas, numeros, guiones (-) o guiones bajos (_), empezando por letra o numero."
+        exit 1
+    fi
+}
+
 # =============================================================================
 # CREATE
 # =============================================================================
@@ -37,6 +46,8 @@ cmd_create() {
         ls -1 "$TEMPLATES_DIR" 2>/dev/null | sed 's/^/  /' || echo "  (ninguno)"
         exit 1
     fi
+
+    validate_project_name "$project"
 
     local template_dir="$TEMPLATES_DIR/$template"
     if [ ! -d "$template_dir" ]; then
@@ -59,19 +70,25 @@ cmd_create() {
     local project_upper
     project_upper=$(echo "$project" | tr '[:lower:]-' '[:upper:]_')
 
-    cp -r "$template_dir"/* "$project_dir"/
-    cp "$template_dir"/.env.example "$project_dir/.env" 2>/dev/null || true
+    cp -a "$template_dir"/. "$project_dir"/
+    if [ -f "$template_dir/.env.example" ] && [ ! -f "$project_dir/.env" ]; then
+        cp "$template_dir/.env.example" "$project_dir/.env"
+    fi
 
-    # Reemplazar placeholders en todos los archivos
-    find "$project_dir" -type f \( -name "*.container" -o -name "*.network" -o -name "*.target" -o -name "*.volume" -o -name ".env*" \) | while read -r file; do
+    # Reemplazar placeholders en todos los archivos relevantes
+    find "$project_dir" -type f \( -name "*.container" -o -name "*.network" -o -name "*.target" -o -name "*.volume" -o -name ".env*" -o -name "*.py" -o -name "package.json" \) | while IFS= read -r file; do
         sed -i "s/__PROJECT__/$project/g" "$file"
         sed -i "s/__PROJECT_UPPER__/$project_upper/g" "$file"
         sed -i "s|__PROJECT_DIR__|$project_dir|g" "$file"
     done
 
-    # Renombrar archivos con placeholder
-    find "$project_dir" -name "*__PROJECT__*" | while read -r file; do
-        mv "$file" "$(echo "$file" | sed "s/__PROJECT__/$project/g")"
+    # Renombrar archivos con placeholder __PROJECT__
+    find "$project_dir" -depth -name "*__PROJECT__*" | while IFS= read -r file; do
+        local dir base new_base
+        dir="$(dirname "$file")"
+        base="$(basename "$file")"
+        new_base="${base//__PROJECT__/$project}"
+        mv "$file" "$dir/$new_base"
     done
 
     # Crear symlinks en systemd
@@ -101,9 +118,21 @@ cmd_start() {
 
     log_step "Iniciando proyecto '$project'..."
     systemctl --user daemon-reload
-    systemctl --user start "${project}.target" 2>/dev/null || \
-        systemctl --user start "$(ls "$SYSTEMD_DIR/${project}"*.service 2>/dev/null | head -1)" || \
-        log_error "No se encontraron servicios para '$project'. Ejecuta: podman-utils link $project"
+
+    if ! systemctl --user start "${project}.target" 2>/dev/null; then
+        local started=0
+        for f in "$SYSTEMD_DIR/${project}-"*.container; do
+            [ -f "$f" ] || continue
+            local unit
+            unit="$(basename "$f" .container).service"
+            systemctl --user start "$unit"
+            started=1
+        done
+        if [ "$started" -eq 0 ]; then
+            log_error "No se encontraron servicios para '$project'. Ejecuta: podman-utils link $project"
+            exit 1
+        fi
+    fi
 
     log_ok "Proyecto '$project' iniciado"
     cmd_status "$project"
@@ -114,8 +143,14 @@ cmd_stop() {
     [ -z "$project" ] && { log_error "Uso: podman-utils stop <proyecto>"; exit 1; }
 
     log_step "Deteniendo proyecto '$project'..."
-    systemctl --user stop "${project}.target" 2>/dev/null || \
-        systemctl --user stop "$(ls "$SYSTEMD_DIR/${project}"*.service 2>/dev/null | xargs -r)" 2>/dev/null || true
+    if ! systemctl --user stop "${project}.target" 2>/dev/null; then
+        for f in "$SYSTEMD_DIR/${project}-"*.container; do
+            [ -f "$f" ] || continue
+            local unit
+            unit="$(basename "$f" .container).service"
+            systemctl --user stop "$unit" 2>/dev/null || true
+        done
+    fi
 
     log_ok "Proyecto '$project' detenido"
 }
@@ -138,9 +173,9 @@ cmd_logs() {
     [ -z "$project" ] && { log_error "Uso: podman-utils logs <proyecto> [servicio]"; exit 1; }
 
     if [ -n "$service" ]; then
-        journalctl --user -u "${project}-${service}" -f --no-pager
+        journalctl --user -u "${project}-${service}.service" -f --no-pager
     else
-        journalctl --user -u "${project}*" -f --no-pager
+        journalctl --user -u "${project}-*.service" -f --no-pager
     fi
 }
 
@@ -160,7 +195,7 @@ cmd_status() {
 
     echo ""
     echo "Contenedores Podman:"
-    podman ps --filter "name=$project" --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}" 2>/dev/null || true
+    podman ps --filter "name=^/?${project}-" --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}" 2>/dev/null || true
     echo ""
 }
 
@@ -181,16 +216,17 @@ cmd_destroy() {
     cmd_stop "$project" 2>/dev/null || true
 
     log_step "Eliminando symlinks de systemd..."
-    rm -f "$SYSTEMD_DIR/${project}"* 2>/dev/null || true
+    rm -f "$SYSTEMD_DIR/${project}".* "$SYSTEMD_DIR/${project}-"* 2>/dev/null || true
 
     log_step "Eliminando contenedores..."
-    podman rm -f "$(podman ps -a --filter "name=$project" --format "{{.ID}}" 2>/dev/null)" 2>/dev/null || true
+    podman ps -a --filter "name=^/?${project}-" --format "{{.ID}}" 2>/dev/null | xargs -r podman rm -f 2>/dev/null || true
 
     log_step "Eliminando volumenes..."
-    podman volume rm "$(podman volume ls --filter "name=$project" --format "{{.Name}}" 2>/dev/null)" 2>/dev/null || true
+    podman volume ls --filter "name=^${project}-" --format "{{.Name}}" 2>/dev/null | xargs -r podman volume rm 2>/dev/null || true
 
     log_step "Eliminando red..."
     podman network rm "$project" 2>/dev/null || true
+    podman network rm "systemd-${project}" 2>/dev/null || true
 
     log_step "Eliminando directorio del proyecto..."
     rm -rf "$project_dir"
@@ -212,7 +248,6 @@ link_project_to_systemd() {
 
     mkdir -p "$SYSTEMD_DIR"
 
-    # Crear symlinks para cada archivo quadlet
     for file in "$project_dir"/*.container "$project_dir"/*.network "$project_dir"/*.target "$project_dir"/*.volume; do
         [ -f "$file" ] || continue
         local basename
@@ -234,7 +269,7 @@ cmd_unlink() {
     local project="${1:-}"
     [ -z "$project" ] && { log_error "Uso: podman-utils unlink <proyecto>"; exit 1; }
 
-    rm -f "$SYSTEMD_DIR/${project}"* 2>/dev/null || true
+    rm -f "$SYSTEMD_DIR/${project}".* "$SYSTEMD_DIR/${project}-"* 2>/dev/null || true
     systemctl --user daemon-reload
     log_ok "Proyecto '$project' desenlazado de systemd"
 }
@@ -252,11 +287,16 @@ cmd_install_global() {
     if [ ! -f "$container_file" ]; then
         log_error "Servicio '$service' no existe en services-shared/"
         echo "Servicios disponibles:"
-        ls -1 "$shared_dir" 2>/dev/null | sed 's/\.container$//' | sed 's/^/  /'
+        ls -1 "$shared_dir"/*.container 2>/dev/null | xargs -r -n1 basename | sed 's/\.container$//' | sed 's/^/  /'
         exit 1
     fi
 
     mkdir -p "$SYSTEMD_GLOBAL"
+
+    if [ -f "$shared_dir/proxy-net.network" ] && [ ! -f "$SYSTEMD_GLOBAL/proxy-net.network" ]; then
+        cp "$shared_dir/proxy-net.network" "$SYSTEMD_GLOBAL/proxy-net.network"
+        log_info "Red compartida proxy-net.network instalada en global/"
+    fi
 
     local socket_path="/run/user/$(id -u)/podman/podman.sock"
     local target="$SYSTEMD_GLOBAL/${service}.container"
@@ -289,16 +329,12 @@ cmd_list() {
     echo "Proyectos:"
     echo ""
 
-    if [ -z "$(ls -A "$PROJECTS_DIR" 2>/dev/null | grep -v .gitkeep)" ]; then
-        echo "  (ninguno)"
-        return 0
-    fi
-
+    local found=0
     for dir in "$PROJECTS_DIR"/*/; do
         [ -d "$dir" ] || continue
+        found=1
         local name
         name="$(basename "$dir")"
-        [ "$name" = ".gitkeep" ] && continue
 
         local status="detenido"
         if systemctl --user is-active "${name}.target" &>/dev/null; then
@@ -306,10 +342,14 @@ cmd_list() {
         fi
 
         local containers
-        containers=$(podman ps --filter "name=$name" --format "{{.Names}}" 2>/dev/null | tr '\n' ', ' | sed 's/,$//')
+        containers=$(podman ps --filter "name=^/?${name}-" --format "{{.Names}}" 2>/dev/null | paste -sd ', ' - || true)
 
         printf "  ${GREEN}%-20s${NC} %-10s %s\n" "$name" "[$status]" "$containers"
     done
+
+    if [ "$found" -eq 0 ]; then
+        echo "  (ninguno)"
+    fi
     echo ""
 }
 
@@ -366,19 +406,19 @@ usage() {
 # MAIN
 # =============================================================================
 case "${1:-}" in
-    create)          shift; cmd_create "$@" ;;
-    start)           shift; cmd_start "$@" ;;
-    stop)            shift; cmd_stop "$@" ;;
-    restart)         shift; cmd_restart "$@" ;;
-    logs)            shift; cmd_logs "$@" ;;
-    status)          shift; cmd_status "$@" ;;
-    destroy)         shift; cmd_destroy "$@" ;;
-    link)            shift; cmd_link "$@" ;;
-    unlink)          shift; cmd_unlink "$@" ;;
-    install-global)  shift; cmd_install_global "$@" ;;
+    create)           shift; cmd_create "$@" ;;
+    start)            shift; cmd_start "$@" ;;
+    stop)             shift; cmd_stop "$@" ;;
+    restart)          shift; cmd_restart "$@" ;;
+    logs)             shift; cmd_logs "$@" ;;
+    status)           shift; cmd_status "$@" ;;
+    destroy)          shift; cmd_destroy "$@" ;;
+    link)             shift; cmd_link "$@" ;;
+    unlink)           shift; cmd_unlink "$@" ;;
+    install-global)   shift; cmd_install_global "$@" ;;
     uninstall-global) shift; cmd_uninstall_global "$@" ;;
-    list)            cmd_list ;;
-    list-templates)  cmd_list_templates ;;
-    help|--help|-h)  usage ;;
-    *)               usage; exit 1 ;;
+    list|--status)    cmd_list ;;
+    list-templates)   cmd_list_templates ;;
+    help|--help|-h)   usage ;;
+    *)                usage; exit 1 ;;
 esac

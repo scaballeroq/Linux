@@ -39,7 +39,7 @@ Podman/
 ./install/podman-install.sh
 ```
 
-Instala Podman rootless con todas las dependencias necesarias.
+Instala Podman rootless para Debian Testing (Forky) con `passt` (pasta), `netavark`, `aardvark-dns` y todas las dependencias necesarias. Soporta `--status` y `--help`.
 
 ### 2. Configurar Quadlets
 
@@ -47,7 +47,7 @@ Instala Podman rootless con todas las dependencias necesarias.
 ./install/quadlets-setup.sh
 ```
 
-Crea la estructura de systemd para gestionar contenedores como servicios.
+Crea la estructura de systemd para gestionar contenedores como servicios e instala la red compartida `proxy-net.network`. Los servicios globales se instalan bajo demanda con `podman-utils install-global`. Soporta `--status` y `--help`.
 
 ### 3. Anadir CLI al PATH
 

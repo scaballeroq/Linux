@@ -1,11 +1,10 @@
 [Unit]
 Description=Keycloak Auth Global
-After=podman-network-proxy-net.service
 
 [Container]
 ContainerName=keycloak
 Image=quay.io/keycloak/keycloak:26
-Network=proxy-net
+Network=proxy-net.network
 Environment=KEYCLOAK_ADMIN=admin
 Environment=KEYCLOAK_ADMIN_PASSWORD=admin
 Environment=KC_DB=postgres
@@ -18,6 +17,7 @@ Environment=KC_HOSTNAME_PORT=8083
 Environment=KC_HOSTNAME_STRICT=false
 Environment=KC_PROXY_HEADERS=xforwarded
 Environment=KC_HTTP_ENABLED=true
+Environment=KC_HEALTH_ENABLED=true
 PublishPort=8083:8080
 Command=start-dev --http-relative-path=/auth
 Label=traefik.enable=true
@@ -25,7 +25,7 @@ Label=traefik.http.routers.keycloak.rule=Host(`auth.localhost`)
 Label=traefik.http.routers.keycloak.entrypoints=web
 Label=traefik.http.routers.keycloak.service=keycloak
 Label=traefik.http.services.keycloak.loadbalancer.server.port=8080
-HealthCmd=curl -sf http://localhost:8080/auth/health/ready || exit 1
+HealthCmd=bash -c 'exec 3<>/dev/tcp/127.0.0.1/9000 && printf "GET /auth/health/ready HTTP/1.0\r\n\r\n" >&3 && grep -q "200" <&3'
 HealthStartPeriod=60s
 HealthInterval=10s
 HealthRetries=10

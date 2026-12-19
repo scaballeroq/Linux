@@ -1,9 +1,9 @@
 #!/bin/bash
 # =============================================================================
-# Podman Professional Installation - Debian 14 (Forky)
+# Podman Professional Installation - Debian Testing (Forky)
 # =============================================================================
-# Instala Podman rootless con todas las dependencias necesarias para
-# usar Quadlets (systemd integration).
+# Instala Podman rootless (5.x+) con pasta/netavark/aardvark-dns y
+# configuracion optimizada para usar Quadlets (systemd integration).
 # =============================================================================
 
 set -euo pipefail
@@ -17,10 +17,61 @@ log_info()  { echo -e "${YELLOW}[INFO]${NC} $1"; }
 log_ok()    { echo -e "${GREEN}[OK]${NC}   $1"; }
 log_error() { echo -e "${RED}[ERR]${NC}  $1"; }
 
-require_root() {
+REQUIRED_PKGS=(
+    podman
+    podman-compose
+    podman-docker
+    uidmap
+    passt
+    netavark
+    aardvark-dns
+    dbus-user-session
+)
+
+show_help() {
+    cat <<EOF
+Uso: $(basename "$0") [opcion]
+
+Instala y configura Podman rootless optimizado para Debian Testing (Forky).
+
+Opciones:
+  --status    Muestra el estado actual de Podman y su configuracion rootless
+  --help, -h  Muestra esta ayuda
+EOF
+}
+
+show_status() {
+    echo "=== Estado de Podman Rootless ==="
+    if command -v podman &>/dev/null; then
+        echo "Podman: $(podman --version)"
+        echo "Network backend: $(podman info --format '{{.Host.NetworkBackend}}' 2>/dev/null || echo 'desconocido')"
+        echo "Storage driver:  $(podman info --format '{{.Store.GraphDriverName}}' 2>/dev/null || echo 'desconocido')"
+        echo "Cgroup manager:  $(podman info --format '{{.Host.CgroupsVersion}}' 2>/dev/null || echo 'desconocido')"
+    else
+        echo "Podman: no instalado"
+    fi
+
+    echo "Linger ($USER): $(loginctl show-user "$USER" -p Linger --value 2>/dev/null || echo 'desconocido')"
+    echo "Podman socket:  $(systemctl --user is-active podman.socket 2>/dev/null || echo 'inactivo')"
+    echo "Unpriv ports:   $(sysctl -n net.ipv4.ip_unprivileged_port_start 2>/dev/null || echo 'desconocido')"
+
+    local missing=()
+    for pkg in "${REQUIRED_PKGS[@]}"; do
+        if ! dpkg -s "$pkg" &>/dev/null; then
+            missing+=("$pkg")
+        fi
+    done
+    if [ ${#missing[@]} -eq 0 ]; then
+        echo "Paquetes:       todos instalados"
+    else
+        echo "Paquetes faltantes: ${missing[*]}"
+    fi
+}
+
+require_non_root() {
     if [ "$EUID" -eq 0 ]; then
         log_error "Este script NO debe ejecutarse como root."
-        log_error "Podman rootless se instala como usuario normal."
+        log_error "Podman rootless se instala y configura como usuario normal."
         exit 1
     fi
 }
@@ -33,25 +84,23 @@ check_debian() {
 }
 
 install_podman() {
-    if command -v podman &>/dev/null; then
-        log_ok "Podman ya esta instalado: $(podman --version)"
+    local missing=()
+    for pkg in "${REQUIRED_PKGS[@]}"; do
+        if ! dpkg -s "$pkg" &>/dev/null; then
+            missing+=("$pkg")
+        fi
+    done
+
+    if [ ${#missing[@]} -eq 0 ]; then
+        log_ok "Podman y dependencias ya estan instalados: $(podman --version)"
         return 0
     fi
 
     log_info "Actualizando repositorios..."
-    sudo apt update -qq
+    sudo apt-get update -qq
 
-    log_info "Instalando Podman y dependencias modernas para Debian Testing..."
-    sudo apt install -y \
-        podman \
-        podman-compose \
-        podman-docker \
-        uidmap \
-        slirp4netns \
-        passt \
-        netavark \
-        aardvark-dns \
-        dbus-user-session
+    log_info "Instalando paquetes faltantes para Debian Testing (${missing[*]})..."
+    sudo apt-get install -y "${missing[@]}"
 
     log_ok "Podman instalado: $(podman --version)"
 }
@@ -93,30 +142,74 @@ configure_registries() {
 
     if [ ! -f "$registries_conf" ]; then
         cat > "$registries_conf" <<'EOF'
-unqualified-search-registries = ["docker.io", "quay.io"]
-
-[[registry]]
-prefix = "docker.io"
-location = "docker.io"
+unqualified-search-registries = ["docker.io", "quay.io", "ghcr.io"]
 EOF
         log_ok "registries.conf creado"
+    else
+        log_info "registries.conf ya existe, se mantiene"
+    fi
+}
+
+configure_network() {
+    log_info "Configurando red rootless (pasta + netavark)..."
+
+    local containers_conf="$HOME/.config/containers/containers.conf"
+    mkdir -p "$(dirname "$containers_conf")"
+
+    if [ ! -f "$containers_conf" ]; then
+        cat > "$containers_conf" <<'EOF'
+[containers]
+netns = "private"
+
+[network]
+default_network = "podman"
+default_rootless_network_cmd = "pasta"
+
+[engine]
+compose_warning_logs = false
+EOF
+        log_ok "containers.conf creado (pasta + netavark)"
+    else
+        log_info "containers.conf ya existe, se mantiene"
     fi
 }
 
 enable_linger() {
-    log_info "Habilitando linger para contenedores persistentes..."
-    loginctl enable-linger "$USER"
-    log_ok "Linger habilitado"
+    log_info "Verificando linger para contenedores persistentes..."
+    local linger_state
+    linger_state=$(loginctl show-user "$USER" -p Linger --value 2>/dev/null || echo "no")
+    if [ "$linger_state" = "yes" ]; then
+        log_info "Linger ya esta habilitado para $USER"
+        return 0
+    fi
+
+    if loginctl enable-linger "$USER" 2>/dev/null || sudo loginctl enable-linger "$USER"; then
+        log_ok "Linger habilitado para $USER"
+    else
+        log_error "No se pudo habilitar linger para $USER"
+    fi
 }
 
 configure_subuids() {
-    log_info "Ajustando limites de recursos (subuid/subgid)..."
-    if ! grep -q "$USER" /etc/subuid 2>/dev/null; then
-        sudo usermod --add-subuids 100000-165535 --add-subgids 100000-165535 "$USER" 2>/dev/null || true
-        log_ok "subuid/subgid asignados a $USER"
+    log_info "Verificando limites de recursos (subuid/subgid)..."
+    local changed=0
+
+    if ! grep -q "^${USER}:" /etc/subuid 2>/dev/null; then
+        sudo usermod --add-subuids 100000-165535 "$USER" 2>/dev/null || true
+        changed=1
+    fi
+
+    if ! grep -q "^${USER}:" /etc/subgid 2>/dev/null; then
+        sudo usermod --add-subgids 100000-165535 "$USER" 2>/dev/null || true
+        changed=1
+    fi
+
+    if [ "$changed" -eq 1 ]; then
+        log_ok "subuid/subgid configurados para $USER"
     else
         log_info "subuid/subgid ya estan configurados"
     fi
+
     podman system migrate 2>/dev/null || true
 }
 
@@ -138,40 +231,25 @@ configure_docker_host() {
         fi
     else
         if ! grep -q "DOCKER_HOST=" "$HOME/.bashrc" 2>/dev/null; then
-            echo "" >> "$HOME/.bashrc"
-            echo "# Podman Docker Host" >> "$HOME/.bashrc"
-            echo "$export_line" >> "$HOME/.bashrc"
+            {
+                echo ""
+                echo "# Podman Docker Host"
+                echo "$export_line"
+            } >> "$HOME/.bashrc"
             log_ok "DOCKER_HOST anadido a ~/.bashrc"
         fi
     fi
 
-    # Zsh support
     local zshrc="$HOME/.zshrc"
     if [ -f "$zshrc" ] || [ "${SHELL##*/}" = "zsh" ]; then
         if ! grep -q "DOCKER_HOST=" "$zshrc" 2>/dev/null; then
-            echo "" >> "$zshrc"
-            echo "# Podman Docker Host" >> "$zshrc"
-            echo "$export_line" >> "$zshrc"
+            {
+                echo ""
+                echo "# Podman Docker Host"
+                echo "$export_line"
+            } >> "$zshrc"
             log_ok "DOCKER_HOST anadido a ~/.zshrc"
         fi
-    fi
-}
-
-configure_network() {
-    log_info "Verificando configuracion de red..."
-
-    local netavark_conf="$HOME/.config/containers/containers.conf"
-    mkdir -p "$(dirname "$netavark_conf")"
-
-    if [ ! -f "$netavark_conf" ]; then
-        cat > "$netavark_conf" <<'EOF'
-[containers]
-netns = "private"
-
-[network]
-default_network = "podman"
-EOF
-        log_ok "containers.conf creado"
     fi
 }
 
@@ -191,17 +269,35 @@ verify_installation() {
     echo ""
     echo "Siguientes pasos:"
     echo "  1. Reinicia tu terminal o ejecuta: source ~/.bashrc"
-    echo "  2. Configura Quadlets: ./install/quadlets-setup.sh"
+    echo "  2. Configura Quadlets: ./Podman/install/quadlets-setup.sh"
     echo ""
 }
 
 main() {
+    case "${1:-}" in
+        --help|-h)
+            show_help
+            exit 0
+            ;;
+        --status)
+            show_status
+            exit 0
+            ;;
+        "")
+            ;;
+        *)
+            log_error "Opcion desconocida: $1"
+            show_help
+            exit 1
+            ;;
+    esac
+
     echo "============================================"
     echo "  Podman Professional Installation"
     echo "============================================"
     echo ""
 
-    require_root
+    require_non_root
     check_debian
 
     install_podman

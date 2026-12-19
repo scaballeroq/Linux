@@ -1,12 +1,14 @@
 [Unit]
 Description=Keycloak Auth para __PROJECT__
-After=__PROJECT__.network __PROJECT__-postgres.service
+PartOf=__PROJECT__.target
+After=__PROJECT__-postgres.service
 Requires=__PROJECT__-postgres.service
 
 [Container]
 ContainerName=__PROJECT__-keycloak
 Image=quay.io/keycloak/keycloak:26
 EnvironmentFile=__PROJECT_DIR__/.env
+Environment=KC_HEALTH_ENABLED=true
 Network=__PROJECT__.network
 PublishPort=8083:8080
 Command=start-dev --http-relative-path=/auth
@@ -15,7 +17,7 @@ Label=traefik.http.routers.__PROJECT__-keycloak.rule=Host(`auth.__PROJECT__.loca
 Label=traefik.http.routers.__PROJECT__-keycloak.entrypoints=web
 Label=traefik.http.routers.__PROJECT__-keycloak.service=__PROJECT__-keycloak
 Label=traefik.http.services.__PROJECT__-keycloak.loadbalancer.server.port=8080
-HealthCmd=curl -sf http://localhost:8080/auth/health/ready || exit 1
+HealthCmd=bash -c 'exec 3<>/dev/tcp/127.0.0.1/9000 && printf "GET /auth/health/ready HTTP/1.0\r\n\r\n" >&3 && grep -q "200" <&3'
 HealthStartPeriod=60s
 HealthInterval=10s
 HealthRetries=10

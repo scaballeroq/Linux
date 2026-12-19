@@ -1,6 +1,6 @@
 [Unit]
 Description=Frontend para __PROJECT__
-After=__PROJECT__.network
+PartOf=__PROJECT__.target
 
 [Container]
 ContainerName=__PROJECT__-frontend
@@ -16,7 +16,7 @@ Label=traefik.http.routers.__PROJECT__-frontend.entrypoints=web
 Label=traefik.http.routers.__PROJECT__-frontend.service=__PROJECT__-frontend
 Label=traefik.http.services.__PROJECT__-frontend.loadbalancer.server.port=3000
 PublishPort=3000:3000
-HealthCmd=curl -sf http://localhost:3000 || exit 1
+HealthCmd=wget -qO- http://127.0.0.1:3000 >/dev/null || exit 1
 HealthStartPeriod=30s
 HealthInterval=10s
 HealthRetries=3
