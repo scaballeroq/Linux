@@ -13,14 +13,54 @@
 
 set -euo pipefail
 
+if [ "$EUID" -ne 0 ]; then
+    SUDO="sudo"
+else
+    SUDO=""
+fi
+export DEBIAN_FRONTEND=noninteractive
+
+show_help() {
+    cat <<EOF
+🐱 Instalador y Configurador de Kitty Terminal - Debian Testing + GNOME
+
+Uso:
+  $0 [OPCIÓN]
+
+Opciones:
+  (sin argumentos)  Instala Kitty, genera kitty.conf y lo integra en Nautilus.
+  --status, -s      Muestra si Kitty, kitty.conf y el script de Nautilus están listos.
+  --help, -h        Muestra este mensaje de ayuda.
+EOF
+}
+
+show_status() {
+    echo "================================================================="
+    echo "🔍 ESTADO DE KITTY TERMINAL - DEBIAN TESTING + GNOME"
+    echo "================================================================="
+    echo "• Kitty:             $(command -v kitty &>/dev/null && kitty --version 2>/dev/null || echo '❌ No instalado')"
+    echo "• kitty.conf:        $([ -f "$HOME/.config/kitty/kitty.conf" ] && echo '✅ Configurado' || echo '❌ No')"
+    echo "• Script Nautilus:   $([ -x "$HOME/.local/share/nautilus/scripts/Abrir en Kitty" ] && echo '✅ Configurado' || echo '❌ No')"
+    echo "================================================================="
+}
+
+case "${1:-}" in
+    --status|-s|status) show_status; exit 0 ;;
+    --help|-h|help) show_help; exit 0 ;;
+esac
+
 echo "==========================================================="
 echo "🐱 Iniciando instalación y configuración estética de Kitty en GNOME"
 echo "==========================================================="
 
 # 1. Instalar Kitty y dependencias
-echo "📦 [1/4] Instalando Kitty Terminal..."
-sudo apt update
-sudo apt install -y kitty
+echo "📦 [1/4] Verificando Kitty Terminal..."
+if ! command -v kitty &>/dev/null; then
+    $SUDO apt-get update -qq
+    $SUDO apt-get install -y kitty
+else
+    echo "✅ Kitty ya está instalado."
+fi
 
 # 2. Crear directorio de configuración
 echo "⚙️ [2/4] Creando directorios de configuración..."
@@ -159,7 +199,7 @@ mkdir -p "$NAUTILUS_SCRIPTS_DIR"
 cat <<'EOF' > "$NAUTILUS_SCRIPTS_DIR/Abrir en Kitty"
 #!/usr/bin/env bash
 if [ -n "${NAUTILUS_SCRIPT_CURRENT_URI:-}" ]; then
-    TARGET_DIR=$(echo "$NAUTILUS_SCRIPT_CURRENT_URI" | sed 's|^file://||' | sed 's|%20| |g')
+    TARGET_DIR=$(python3 -c 'import urllib.parse, sys; print(urllib.parse.unquote(sys.argv[1]).removeprefix("file://"))' "$NAUTILUS_SCRIPT_CURRENT_URI")
     kitty --directory "$TARGET_DIR" &
 else
     kitty &

@@ -58,10 +58,10 @@ gnome-shell-extension-gpaste/testing 50.7-1 all
   GPaste extension for GNOME Shell
 
 gnome-shell-extension-gsconnect/testing 72-1 all
-  KDE Connect implementation for GNOME Shell
+  Implementación del protocolo de integración móvil para GNOME Shell
 
 gnome-shell-extension-gsconnect-browsers/testing 72-1 all
-  Browser support of KDE Connect implementation for GNOME Shell
+  Integración de navegador para GSConnect en GNOME Shell
 
 gnome-shell-extension-hamster/testing 0.10.0+git20251003-2 all
   GNOME Shell extension for the Hamster Time Tracker
@@ -80,9 +80,6 @@ gnome-shell-extension-impatience/testing 0.5.3-3 all
 
 gnome-shell-extension-just-perfection/testing 36.0-4 all
   Tweak tool to customize GNOME Shell
-
-gnome-shell-extension-kimpanel/testing 0.0~git20260731.c0affdf-1 all
-  KDE kimpanel protocol extension for GNOME shell
 
 gnome-shell-extension-launch-new-instance/testing 50.2-2 all
   GNOME Shell extension to launch new instances of apps

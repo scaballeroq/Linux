@@ -3,7 +3,7 @@
 # SEGURIDAD Y RED DE DESARROLLO (seguridad.sh) - Debian Testing (GNOME Wayland)
 # ==============================================================================
 # Configuración orientada a estación de trabajo para desarrollo de software:
-# • Firewalld: Podman Rootless (podman+), KVM/QEMU (virbr0), GSConnect/KDE Connect, mDNS, SSH.
+# • Firewalld: Podman Rootless (podman+), KVM/QEMU (virbr0), GSConnect, mDNS, SSH.
 # • Sysctl: IP Forwarding, puertos sin privilegios (>=80), user namespaces para Podman.
 # • Saneamiento: Desactiva UFW si estuviera presente para evitar conflictos con Firewalld,
 #   y desactiva componentes innecesarios en LAN doméstica (Fail2ban, MAC randomization).
@@ -36,7 +36,7 @@ Opciones:
   --help, -h          Muestra este mensaje de ayuda.
 
 Características configuradas:
-  • Firewalld:        Zona activa con GSConnect/KDE Connect, mDNS, SSH y Cockpit (si está instalado).
+  • Firewalld:        Zona activa con GSConnect, mDNS, SSH y Cockpit (si está instalado).
   • Podman Rootless:  Interfaces 'podman+' y 'cni-podman+' en zona 'trusted'.
   • KVM / Libvirt:    Puente virtual 'virbr0' en zona 'trusted' con IP Masquerade activo.
   • Sysctl Dev:       IP forwarding (IPv4/IPv6), puertos sin privilegios a partir de 80
@@ -127,6 +127,7 @@ ACTIVE_ZONE=$($SUDO firewall-cmd --get-default-zone 2>/dev/null || echo "public"
 
 # 2. Servicios de red en zona activa e interfaces de contenedores/VMs
 echo "ℹ️ [2/4] Configurando servicios en zona '$ACTIVE_ZONE' y zona 'trusted'..."
+# El servicio XML de Firewalld para GSConnect se denomina 'kdeconnect'
 $SUDO firewall-cmd --permanent --zone="$ACTIVE_ZONE" --add-service=kdeconnect 2>/dev/null || true
 $SUDO firewall-cmd --permanent --zone="$ACTIVE_ZONE" --add-service=mdns 2>/dev/null || true
 $SUDO firewall-cmd --permanent --zone="$ACTIVE_ZONE" --add-service=ssh 2>/dev/null || true
@@ -142,7 +143,7 @@ $SUDO firewall-cmd --permanent --zone=trusted --add-interface=virbr0 2>/dev/null
 $SUDO firewall-cmd --permanent --zone="$ACTIVE_ZONE" --add-masquerade 2>/dev/null || true
 
 $SUDO firewall-cmd --reload
-echo "  ✅ Firewalld configurado (GSConnect/KDE Connect, SSH, mDNS, Podman rootless y KVM virbr0)."
+echo "  ✅ Firewalld configurado (GSConnect, SSH, mDNS, Podman rootless y KVM virbr0)."
 
 # 3. Parámetros de Kernel (sysctl) orientados a Podman Rootless y KVM
 echo "ℹ️ [3/4] Aplicando parámetros de Kernel para Podman Rootless y máquinas virtuales..."
@@ -193,5 +194,5 @@ $SUDO chmod 700 /root
 
 echo "================================================================="
 echo "✅ Configuración de seguridad y red para desarrollo lista."
-echo "💡 Podman Rootless, KVM (virbr0), GSConnect/KDE Connect y SSH operan al 100%."
+echo "💡 Podman Rootless, KVM (virbr0), GSConnect y SSH operan al 100%."
 echo "================================================================="

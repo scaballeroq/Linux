@@ -1,5 +1,5 @@
 #!/bin/bash
-# plymouth-setup.sh - Instalación, configuración y activación de Splash Screen (Plymouth) en Debian Testing + GNOME
+# plymouth-setup.sh - Instalación, configuración y activación de Splash Screen (Plymouth) en Debian 14 Testing (Forky) + GNOME
 #
 # Uso:
 #   ./plymouth-setup.sh              -> Instala y activa el tema recomendado (bgrt o ceratopsian)
@@ -73,7 +73,7 @@ list_themes() {
             description=""
             case "$theme_name" in
                 bgrt) description="[Recomendado UEFI] Logo del fabricante (OEM) con spinner de carga" ;;
-                ceratopsian) description="[Oficial] Tema artístico predeterminado de Debian 13 Trixie" ;;
+                ceratopsian) description="[Oficial] Tema artístico predeterminado de Debian 13 Trixie / Forky" ;;
                 emerald) description="[Oficial] Tema predeterminado de Debian 12 Bookworm" ;;
                 homeworld) description="[Oficial] Tema predeterminado de Debian 11 Bullseye" ;;
                 futureprototype) description="[Oficial] Tema de Debian 10 Buster" ;;
@@ -87,7 +87,6 @@ list_themes() {
                 solar) description="Sol azul animado con llamaradas solares" ;;
                 fade-in) description="Logo con estrellas titilantes y efecto fade" ;;
                 glow) description="Gráfico circular de progreso brillante" ;;
-                breeze) description="Tema elegante estilo KDE Plasma" ;;
                 details) description="Modo texto con información de arranque detallada" ;;
                 text|tribar) description="Modos texto / barras ligeras" ;;
                 debian-theme) description="Enlace simbólico al tema activo del sistema Debian" ;;
@@ -164,7 +163,7 @@ install_and_configure() {
     local target_theme="${1:-bgrt}"
 
     echo "🎨 ================================================================="
-    echo "🚀 Configurando Plymouth Boot Splash en Debian Testing (Trixie)..."
+    echo "🚀 Configurando Plymouth Boot Splash en Debian Testing (Forky)..."
     echo "================================================================="
 
     # 1. Instalación de paquetes necesarios

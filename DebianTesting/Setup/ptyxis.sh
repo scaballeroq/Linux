@@ -11,44 +11,85 @@
 
 set -euo pipefail
 
+if [ "$EUID" -ne 0 ]; then
+    SUDO="sudo"
+else
+    SUDO=""
+fi
+export DEBIAN_FRONTEND=noninteractive
+
+show_help() {
+    cat <<EOF
+🖥️ Instalador y Configurador de Ptyxis - Debian 14 Testing (Forky) + GNOME
+
+Uso:
+  $0 [OPCIÓN]
+
+Opciones:
+  (sin argumentos)  Instala Ptyxis, nautilus-open-any-terminal, atajo Ctrl+Alt+T y tema oscuro.
+  --status, -s      Muestra el estado de Ptyxis, esquema Nautilus y atajo de teclado.
+  --help, -h        Muestra este mensaje de ayuda.
+EOF
+}
+
+show_status() {
+    echo "================================================================="
+    echo "🔍 ESTADO DE PTYXIS - DEBIAN TESTING + GNOME"
+    echo "================================================================="
+    echo "• Ptyxis:            $(command -v ptyxis &>/dev/null && ptyxis --version 2>/dev/null | head -n1 || echo '❌ No instalado')"
+    echo "• Nautilus Terminal: $(gsettings list-schemas 2>/dev/null | grep -qx 'com.github.stunkymonkey.nautilus-open-any-terminal' && echo '✅ Instalado' || echo '❌ No instalado')"
+    echo "• Estilo interfaz:   $(gsettings get org.gnome.Ptyxis interface-style 2>/dev/null || echo 'n/a')"
+    echo "================================================================="
+}
+
+case "${1:-}" in
+    --status|-s|status) show_status; exit 0 ;;
+    --help|-h|help) show_help; exit 0 ;;
+esac
+
 echo "==========================================================="
 echo "🚀 Iniciando instalación y configuración estética de Ptyxis en Debian Testing"
 echo "==========================================================="
 
-# 1. Actualizar repositorios
-echo "ℹ️ [1/7] Actualizando índice de paquetes..."
-sudo apt update
+# 1. Instalar dependencias necesarias y el paquete ptyxis
+echo "📦 [1/6] Verificando dependencias y Ptyxis..."
+PKGS_TO_INSTALL=()
+for pkg in git make python3-nautilus gir1.2-gtk-4.0 gettext build-essential ptyxis; do
+    if ! dpkg-query -W -f='${Status}' "$pkg" 2>/dev/null | grep -q "install ok installed"; then
+        PKGS_TO_INSTALL+=("$pkg")
+    fi
+done
+if [ ${#PKGS_TO_INSTALL[@]} -gt 0 ]; then
+    $SUDO apt-get update -qq
+    $SUDO apt-get install -y "${PKGS_TO_INSTALL[@]}"
+else
+    echo "✅ Ptyxis y sus dependencias ya están instalados."
+fi
 
-# 2. Instalar dependencias necesarias y el paquete ptyxis
-echo "📦 [2/7] Instalando dependencias y Ptyxis..."
-sudo apt install -y \
-    git \
-    make \
-    python3-nautilus \
-    gir1.2-gtk-4.0 \
-    gettext \
-    build-essential \
-    ptyxis
+# 2. Descargar e instalar la extensión "Nautilus Open Any Terminal" (idempotente)
+if gsettings list-schemas 2>/dev/null | grep -qx "com.github.stunkymonkey.nautilus-open-any-terminal"; then
+    echo "✅ [2/6] Nautilus Open Any Terminal ya está instalado."
+else
+    echo "📥 [2/6] Instalando extensión Nautilus Open Any Terminal..."
+    TMP_DIR=$(mktemp -d)
+    trap 'rm -rf "$TMP_DIR"' EXIT
+    (
+        cd "$TMP_DIR"
+        git clone --depth 1 https://github.com/Stunkymonkey/nautilus-open-any-terminal.git
+        cd nautilus-open-any-terminal
+        make
+        $SUDO make install schema
+        $SUDO glib-compile-schemas /usr/share/glib-2.0/schemas
+    )
+fi
 
-# 3. Descargar e instalar la extensión "Nautilus Open Any Terminal"
-echo "📥 [3/7] Instalando extensión Nautilus Open Any Terminal..."
-TMP_DIR=$(mktemp -d)
-trap 'rm -rf "$TMP_DIR"' EXIT
-cd "$TMP_DIR"
-
-git clone https://github.com/Stunkymonkey/nautilus-open-any-terminal.git
-cd nautilus-open-any-terminal
-make
-sudo make install schema
-sudo glib-compile-schemas /usr/share/glib-2.0/schemas
-
-# 4. Establecer Ptyxis como terminal por defecto en Nautilus
-echo "⚙️ [4/7] Configurando Ptyxis como terminal por defecto en Nautilus..."
+# 3. Establecer Ptyxis como terminal por defecto en Nautilus
+echo "⚙️ [3/6] Configurando Ptyxis como terminal por defecto en Nautilus..."
 gsettings set com.github.stunkymonkey.nautilus-open-any-terminal terminal ptyxis
 gsettings set com.github.stunkymonkey.nautilus-open-any-terminal new-tab true
 
-# 5. Configurar atajo de teclado para abrir Ptyxis (Ctrl + Alt + T)
-echo "⌨️ [5/7] Configurando atajo de teclado (Ctrl+Alt+T)..."
+# 4. Configurar atajo de teclado para abrir Ptyxis (Ctrl + Alt + T)
+echo "⌨️ [4/6] Configurando atajo de teclado (Ctrl+Alt+T)..."
 KEYBINDINGS=$(gsettings get org.gnome.settings-daemon.plugins.media-keys custom-keybindings 2>/dev/null || echo "@as []")
 NEW_BINDING="'/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/ptyxis/'"
 
@@ -66,8 +107,8 @@ gsettings set org.gnome.settings-daemon.plugins.media-keys.custom-keybinding:/or
 gsettings set org.gnome.settings-daemon.plugins.media-keys.custom-keybinding:/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/ptyxis/ command 'ptyxis'
 gsettings set org.gnome.settings-daemon.plugins.media-keys.custom-keybinding:/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/ptyxis/ binding '<Primary><Alt>t'
 
-# 6. Configurar apariencia de Ptyxis (Moderno y Transparente)
-echo "🎨 [6/7] Aplicando configuración estética a Ptyxis (tema oscuro y transparencia)..."
+# 5. Configurar apariencia de Ptyxis (Moderno y Transparente)
+echo "🎨 [5/6] Aplicando configuración estética a Ptyxis (tema oscuro y transparencia)..."
 # Obtener el UUID del perfil por defecto
 PROFILE_UUID=$(gsettings get org.gnome.Ptyxis default-profile-uuid 2>/dev/null | tr -d "'" || true)
 
@@ -81,9 +122,11 @@ gsettings set org.gnome.Ptyxis interface-style 'dark' || true
 # Ocultar la barra de desplazamiento para un diseño más limpio y minimalista
 gsettings set org.gnome.Ptyxis scrollbar-policy 'never' || true
 
-# 7. Reiniciar Nautilus para aplicar los cambios
-echo "🔄 [7/7] Reiniciando Nautilus para aplicar cambios..."
-nautilus -q || true
+# 6. Reiniciar Nautilus si está corriendo para aplicar los cambios
+echo "🔄 [6/6] Recargando Nautilus si está activo..."
+if pgrep -x nautilus &>/dev/null; then
+    nautilus -q || true
+fi
 
 echo "==========================================================="
 echo "✅ ¡Instalación y configuración estética completadas con éxito!"

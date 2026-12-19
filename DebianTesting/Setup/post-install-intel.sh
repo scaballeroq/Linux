@@ -4,6 +4,20 @@
 
 set -euo pipefail
 
+if [ "$EUID" -ne 0 ]; then
+    SUDO="sudo"
+else
+    SUDO=""
+fi
+export DEBIAN_FRONTEND=noninteractive
+
+install_apt_packages() {
+    local pkg
+    for pkg in "$@"; do
+        $SUDO apt-get install -y -qq "$pkg" 2>/dev/null || echo "⚠️ Paquete opcional no disponible o omitido: $pkg"
+    done
+}
+
 show_help() {
     cat <<EOF
 🚀 Post-Instalación Debian 14 Testing (Forky) + GNOME - Intel Core / Media Center
@@ -139,13 +153,10 @@ systemctl --user enable --now pipewire pipewire-pulse wireplumber 2>/dev/null ||
 
 # 8. Entorno de Escritorio GNOME y Aplicaciones Base
 echo "ℹ️ Instalando componentes y utilidades base de GNOME..."
-sudo apt install -y \
-    gnome-core \
-    gnome-shell \
-    gnome-control-center \
+$SUDO apt-get install -y gnome-core gnome-shell gnome-control-center nautilus 2>/dev/null || true
+install_apt_packages \
     gnome-tweaks \
     ptyxis \
-    nautilus \
     file-roller \
     gnome-text-editor \
     gnome-calculator \
@@ -156,16 +167,16 @@ sudo apt install -y \
     papers \
     loupe \
     showtime \
-    seahorse 2>/dev/null || true
+    seahorse
 
 # 9. Integración de Flatpak & Flathub en GNOME Software
 echo "ℹ️ Configurando Flatpak y Flathub para GNOME Software..."
-sudo apt install -y flatpak gnome-software gnome-software-plugin-flatpak 2>/dev/null || true
+install_apt_packages flatpak gnome-software gnome-software-plugin-flatpak
 flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo 2>/dev/null || true
 
 # 10. Software Esencial de Sistema (Sin herramientas de virtualización KVM)
 echo "ℹ️ Instalando utilidades esenciales para Debian..."
-sudo apt install -y \
+install_apt_packages \
     build-essential \
     cmake \
     curl \
@@ -183,12 +194,12 @@ sudo apt install -y \
     unzip \
     bzip2 \
     xz-utils \
-    fastfetch 2>/dev/null || true
+    fastfetch
 
 # 11. Limpieza de Paquetes Antiguos
 echo "ℹ️ Limpiando paquetes obsoletos..."
-sudo apt autoremove -y
-sudo apt clean
+$SUDO apt-get autoremove -y
+$SUDO apt-get clean
 
 echo "================================================================="
 echo "✅ Debian Testing ($CODENAME) + GNOME (Intel Haswell / Media Center) configurado con éxito."

@@ -4,6 +4,20 @@
 
 set -euo pipefail
 
+if [ "$EUID" -ne 0 ]; then
+    SUDO="sudo"
+else
+    SUDO=""
+fi
+export DEBIAN_FRONTEND=noninteractive
+
+install_apt_packages() {
+    local pkg
+    for pkg in "$@"; do
+        $SUDO apt-get install -y -qq "$pkg" 2>/dev/null || echo "⚠️ Paquete opcional no disponible o omitido: $pkg"
+    done
+}
+
 show_help() {
     cat <<EOF
 🚀 Post-Instalación Debian 14 Testing (Forky) + GNOME - AMD Ryzen
@@ -48,28 +62,29 @@ echo "================================================================="
 # 1. Habilitar Repositorios Extra (Contrib, Non-Free, Non-Free-Firmware)
 echo "ℹ️ Configurando repositorios contrib, non-free y non-free-firmware para $CODENAME..."
 
-sudo apt update
-sudo apt install -y curl ca-certificates gnupg lsb-release
+$SUDO apt-get update -qq
+$SUDO apt-get install -y curl ca-certificates gnupg lsb-release
 
 # Habilitar contrib, non-free y non-free-firmware en repositorios existentes (soporte para debian.sources DEB822 y sources.list clásico)
 if [ -f /etc/apt/sources.list.d/debian.sources ]; then
-    sudo sed -i -E '/^Components:/ { /main/!b; s/[[:space:]]+(contrib|non-free-firmware|non-free)//g; s/\bmain\b/main contrib non-free non-free-firmware/; }' /etc/apt/sources.list.d/debian.sources
+    $SUDO sed -i -E '/^Components:/ { /main/!b; s/[[:space:]]+(contrib|non-free-firmware|non-free)//g; s/\bmain\b/main contrib non-free non-free-firmware/; }' /etc/apt/sources.list.d/debian.sources
 fi
 if [ -f /etc/apt/sources.list ]; then
-    sudo sed -i -E '/^deb(-src)?[[:space:]]+/ { /main/!b; s/[[:space:]]+(contrib|non-free-firmware|non-free)//g; s/\bmain\b/main contrib non-free non-free-firmware/; }' /etc/apt/sources.list
+    $SUDO sed -i -E '/^deb(-src)?[[:space:]]+/ { /main/!b; s/[[:space:]]+(contrib|non-free-firmware|non-free)//g; s/\bmain\b/main contrib non-free non-free-firmware/; }' /etc/apt/sources.list
 fi
 
 echo "ℹ️ Debian Testing ($CODENAME) detectado: Aplicando full-upgrade para resolver transiciones."
-sudo apt update
-sudo apt full-upgrade -y
+$SUDO apt-get update -qq
+$SUDO apt-get full-upgrade -y
 
 # 2. Compresión de Memoria ZRAM (Evita bloqueos del sistema al compilar/multitarea)
 echo "ℹ️ Instalando y configurando SWAP comprimida en RAM (ZRAM con ZSTD)..."
-sudo apt install -y zram-tools 2>/dev/null || true
+$SUDO apt-get install -y zram-tools 2>/dev/null || true
 if [ -f /etc/default/zramswap ]; then
-    sudo sed -i 's/^#*ALGORITHM=.*/ALGORITHM=zstd/' /etc/default/zramswap
-    sudo sed -i 's/^#*PERCENT=.*/PERCENT=50/' /etc/default/zramswap
-    sudo systemctl restart zramswap.service 2>/dev/null || true
+    $SUDO sed -i 's/^#*ALGORITHM=.*/ALGORITHM=zstd/' /etc/default/zramswap
+    $SUDO sed -i 's/^#*PERCENT=.*/PERCENT=50/' /etc/default/zramswap
+    $SUDO systemctl enable --now zramswap.service 2>/dev/null || true
+    $SUDO systemctl restart zramswap.service 2>/dev/null || true
 fi
 
 # 3. Kernel Linux, Firmware y Microcódigo específico para AMD
@@ -120,13 +135,10 @@ systemctl --user enable --now pipewire pipewire-pulse wireplumber 2>/dev/null ||
 
 # 7. Entorno de Escritorio GNOME y Aplicaciones Base
 echo "ℹ️ Instalando componentes y utilidades base de GNOME..."
-sudo apt install -y \
-    gnome-core \
-    gnome-shell \
-    gnome-control-center \
+$SUDO apt-get install -y gnome-core gnome-shell gnome-control-center nautilus 2>/dev/null || true
+install_apt_packages \
     gnome-tweaks \
     ptyxis \
-    nautilus \
     file-roller \
     gnome-text-editor \
     gnome-calculator \
@@ -138,16 +150,16 @@ sudo apt install -y \
     papers \
     loupe \
     showtime \
-    seahorse 2>/dev/null || true
+    seahorse
 
 # 8. Integración de Flatpak & Flathub en GNOME Software
 echo "ℹ️ Configurando Flatpak y Flathub para GNOME Software..."
-sudo apt install -y flatpak gnome-software gnome-software-plugin-flatpak 2>/dev/null || true
+install_apt_packages flatpak gnome-software gnome-software-plugin-flatpak
 flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo 2>/dev/null || true
 
 # 9. Software Esencial de Sistema
 echo "ℹ️ Instalando utilidades esenciales para Debian..."
-sudo apt install -y \
+install_apt_packages \
     build-essential \
     cmake \
     curl \
@@ -165,12 +177,12 @@ sudo apt install -y \
     unzip \
     bzip2 \
     xz-utils \
-    fastfetch 2>/dev/null || true
+    fastfetch
 
 # 10. Limpieza de Paquetes Antiguos
 echo "ℹ️ Limpiando paquetes obsoletos..."
-sudo apt autoremove -y
-sudo apt clean
+$SUDO apt-get autoremove -y
+$SUDO apt-get clean
 
 echo "================================================================="
 echo "✅ Debian Testing ($CODENAME) + GNOME (AMD Ryzen) configurado con éxito."

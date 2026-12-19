@@ -53,7 +53,8 @@ fi
 # =============================================================================
 echo "ℹ️ [1/3] Actualizando repositorios e instalando herramientas base y extensiones desde APT..."
 
-$SUDO apt update
+$SUDO apt-get update -qq
+export DEBIAN_FRONTEND=noninteractive
 
 # Herramientas base para gestión de extensiones
 BASE_TOOLS=(
@@ -63,8 +64,6 @@ BASE_TOOLS=(
     libglib2.0-bin
     gnome-weather
     pipx
-    python3-pip
-    python3-pip-whl
     curl
     unzip
 )
@@ -82,12 +81,15 @@ DEBIAN_EXTENSIONS=(
 )
 
 for pkg in "${BASE_TOOLS[@]}" "${DEBIAN_EXTENSIONS[@]}"; do
-    $SUDO apt install -y "$pkg" 2>/dev/null || echo "⚠️ Paquete opcional no disponible en APT: $pkg"
+    $SUDO apt-get install -y -qq "$pkg" 2>/dev/null || echo "⚠️ Paquete opcional no disponible en APT: $pkg"
 done
 
-# Asegurar disponibilidad de gext (gnome-extensions-cli)
-pipx install gnome-extensions-cli 2>/dev/null || pip install --break-system-packages gnome-extensions-cli 2>/dev/null || true
+# Asegurar disponibilidad de gext (gnome-extensions-cli) de forma idempotente respetando PEP 668
 export PATH="$HOME/.local/bin:$PATH"
+if ! command -v gext &>/dev/null && command -v pipx &>/dev/null; then
+    pipx install gnome-extensions-cli 2>/dev/null || true
+    pipx ensurepath &>/dev/null || true
+fi
 
 # =============================================================================
 # 2. INSTALACIÓN DE EXTENSIONES DESDE EXTENSIONS.GNOME.ORG (EGO)
@@ -109,13 +111,13 @@ if command -v gext &> /dev/null; then
     gext install "${EGO_EXTENSION_IDS[@]}" || true
 fi
 
-# Fallback e instalador nativo con compilación de esquemas GSettings en Python
+# Fallback e instalador nativo con compilación de esquemas GSettings en Python (idempotente)
 python3 - <<'PYEOF'
 import json
 import os
 import subprocess
+import tempfile
 import urllib.request
-import shutil
 
 ego_extension_ids = [1262, 36, 355, 5940, 779, 7065, 5470]
 
@@ -124,7 +126,7 @@ target_base_dir = os.path.join(home_dir, ".local/share/gnome-shell/extensions")
 os.makedirs(target_base_dir, exist_ok=True)
 
 try:
-    shell_ver_out = subprocess.check_output(["gnome-shell", "--version"]).decode("utf-8")
+    shell_ver_out = subprocess.check_output(["gnome-shell", "--version"], stderr=subprocess.DEVNULL).decode("utf-8")
     shell_ver = shell_ver_out.strip().split()[-1]
     shell_major = shell_ver.split('.')[0]
 except Exception:
@@ -138,7 +140,7 @@ for ext_id in ego_extension_ids:
         req = urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0'})
         data = None
         try:
-            with urllib.request.urlopen(req) as resp:
+            with urllib.request.urlopen(req, timeout=15) as resp:
                 data = json.loads(resp.read().decode('utf-8'))
         except Exception:
             pass
@@ -149,26 +151,36 @@ for ext_id in ego_extension_ids:
         if not uuid or not dl_path:
             url_fallback = f"https://extensions.gnome.org/extension-info/?pk={ext_id}"
             req_f = urllib.request.Request(url_fallback, headers={'User-Agent': 'Mozilla/5.0'})
-            with urllib.request.urlopen(req_f) as resp_f:
+            with urllib.request.urlopen(req_f, timeout=15) as resp_f:
                 data = json.loads(resp_f.read().decode('utf-8'))
             uuid = data.get('uuid')
             dl_path = data.get('download_url')
 
         if uuid and dl_path:
             ext_dir = os.path.join(target_base_dir, uuid)
-            # Solo descargar e instalar si no está ya instalada o si falta schemas
-            zip_url = f"https://extensions.gnome.org{dl_path}"
-            tmp_zip = f"/tmp/ext_{ext_id}.zip"
-
-            print(f"⬇️ Descargando extensión ID {ext_id} ({data.get('name', uuid)} - {uuid})...")
-            urllib.request.urlretrieve(zip_url, tmp_zip)
-
-            subprocess.run(["gnome-extensions", "install", "--force", tmp_zip], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-            if os.path.exists(tmp_zip):
-                os.remove(tmp_zip)
-
-            # Compilar esquemas GSettings
             schemas_dir = os.path.join(ext_dir, "schemas")
+
+            if os.path.isdir(ext_dir):
+                if os.path.isdir(schemas_dir) and not os.path.isfile(os.path.join(schemas_dir, "gschemas.compiled")):
+                    subprocess.run(["glib-compile-schemas", schemas_dir], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                print(f"✅ Ya instalada: {uuid}")
+                continue
+
+            zip_url = f"https://extensions.gnome.org{dl_path}"
+            with tempfile.NamedTemporaryFile(suffix=".zip", delete=False) as tf:
+                tmp_zip = tf.name
+
+            try:
+                print(f"⬇️ Descargando extensión ID {ext_id} ({data.get('name', uuid)} - {uuid})...")
+                req_dl = urllib.request.Request(zip_url, headers={'User-Agent': 'Mozilla/5.0'})
+                with urllib.request.urlopen(req_dl, timeout=30) as resp_dl, open(tmp_zip, 'wb') as out_f:
+                    out_f.write(resp_dl.read())
+
+                subprocess.run(["gnome-extensions", "install", "--force", tmp_zip], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            finally:
+                if os.path.exists(tmp_zip):
+                    os.remove(tmp_zip)
+
             if os.path.isdir(schemas_dir):
                 subprocess.run(["glib-compile-schemas", schemas_dir], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                 print(f"  └─ Esquemas GSettings compilados en {schemas_dir}")
