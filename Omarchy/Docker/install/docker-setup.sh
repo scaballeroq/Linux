@@ -140,6 +140,14 @@ show_status() {
     else
         echo -e "• daemon.json:          ${YELLOW}⚠️  No existe${NC}"
     fi
+i es 
+    if command -v ufw-docker &>/dev/null; then
+        if grep -q "BEGIN UFW AND DOCKER" /etc/ufw/after.rules 2>/dev/null; then
+            echo -e "• Protección ufw-docker: ${GREEN}✅ Activa (/etc/ufw/after.rules)${NC}"
+        else
+            echo -e "• Protección ufw-docker: ${YELLOW}⚠️  Sin reglas en /etc/ufw/after.rules${NC}"
+        fi
+    fi
 
     if docker info &>/dev/null; then
         if docker network inspect proxy-net &>/dev/null; then
@@ -147,6 +155,9 @@ show_status() {
         else
             echo -e "• Red 'proxy-net':      ${YELLOW}⚠️  No creada aún${NC}"
         fi
+        local df_summary
+        df_summary=$(docker system df --format '{{.Type}}: {{.Size}} (reclamable: {{.Reclaimable}})' 2>/dev/null | paste -sd ' | ' - || true)
+        [ -n "$df_summary" ] && echo -e "• Uso de disco Docker:  ${CYAN}${df_summary}${NC}"
     else
         echo -e "• Red 'proxy-net':      ${CYAN}⚪ Sin acceso al daemon (requiere grupo docker o daemon activo)${NC}"
     fi
@@ -260,6 +271,14 @@ configure_daemon_json() {
   "dns": ["172.17.0.1"],
   "bip": "172.17.0.1/16",
   "live-restore": true,
+  "max-concurrent-downloads": 8,
+  "max-concurrent-uploads": 8,
+  "builder": {
+    "gc": {
+      "enabled": true,
+      "defaultKeepStorage": "10GB"
+    }
+  },
   "default-address-pools": [
     {
       "base": "172.28.0.0/16",
@@ -287,6 +306,9 @@ with open(src, "r", encoding="utf-8") as f:
 updated = False
 defaults = {
     "live-restore": True,
+    "max-concurrent-downloads": 8,
+    "max-concurrent-uploads": 8,
+    "builder": {"gc": {"enabled": True, "defaultKeepStorage": "10GB"}},
     "default-address-pools": [{"base": "172.28.0.0/16", "size": 24}],
 }
 for k, v in defaults.items():

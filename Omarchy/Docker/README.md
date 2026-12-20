@@ -33,7 +33,7 @@ Docker/
 ## 🚀 Configuración y Puesta a Punto
 
 > [!NOTE]
-> **Omarchy 4.6** incluye **Docker**, **Docker Compose** y **Docker Buildx** preinstalados con activación bajo demanda (`docker.socket`). **Lazydocker** se instala automáticamente desde `[extra]` mediante `just lazydocker-install` o `just docker-setup`.
+> **Omarchy 4.6.1** incluye **Docker**, **Docker Compose** y **Docker Buildx** preinstalados con activación bajo demanda (`docker.socket`). **Lazydocker** se instala automáticamente desde `[extra]` mediante `just lazydocker-install` o `just docker-setup`.
 
 ### 1. Ejecutar el script de configuración inicial
 
@@ -49,9 +49,9 @@ just docker-status
 ```
 
 Este script:
-- Habilita la activación por socket (`docker.socket`) nativa de Omarchy 4.6 (sin ralentizar el arranque).
-- Respeta la seguridad por defecto de Omarchy 4.6 (el usuario **no** se añade al grupo `docker` salvo que pases `--sudoless`, delegando en `omarchy-setup-security-sudoless-docker`).
-- Preserva `dns` (`172.17.0.1`) y `bip` (`172.17.0.1/16`) en `/etc/docker/daemon.json` para compatibilidad con `systemd-resolved`/UFW, añadiendo `live-restore` y `default-address-pools`.
+- Habilita la activación por socket (`docker.socket`) nativa de Omarchy 4.6.1 (sin ralentizar el arranque).
+- Respeta la seguridad por defecto de Omarchy 4.6.1 (el usuario **no** se añade al grupo `docker` salvo que pases `--sudoless`, delegando en `omarchy-setup-security-sudoless-docker`).
+- Preserva `dns` (`172.17.0.1`) y `bip` (`172.17.0.1/16`) en `/etc/docker/daemon.json` para compatibilidad con `systemd-resolved`/UFW, añadiendo `live-restore`, `max-concurrent-downloads/uploads: 8`, limpieza automática de BuildKit (`defaultKeepStorage: 10GB` para proteger el SSD NVMe de 512 GB) y `default-address-pools`.
 - Crea la red puente global `proxy-net`.
 - Instala y configura `lazydocker` en `~/.config/lazydocker/config.yml`.
 

@@ -448,6 +448,8 @@ cmd_list() {
         local running_containers=""
         if docker info &>/dev/null; then
             running_containers=$(docker ps --filter "label=com.docker.compose.project=$name" --format "{{.Names}}" 2>/dev/null | paste -sd ', ' - || true)
+        elif sudo -n docker info &>/dev/null 2>&1; then
+            running_containers=$(sudo -n docker ps --filter "label=com.docker.compose.project=$name" --format "{{.Names}}" 2>/dev/null | paste -sd ', ' - || true)
         fi
 
         if [ -n "$running_containers" ]; then
@@ -546,7 +548,7 @@ case "${1:-}" in
     down)             shift; cmd_down "$@" ;;
     restart)          shift; cmd_restart "$@" ;;
     logs)             shift; cmd_logs "$@" ;;
-    status|ps)        shift; cmd_status "$@" ;;
+    status|ps|--status|-s) shift; cmd_status "$@" ;;
     exec)             shift; cmd_exec "$@" ;;
     destroy)          shift; cmd_destroy "$@" ;;
     clean|prune)      shift; cmd_clean "$@" ;;
