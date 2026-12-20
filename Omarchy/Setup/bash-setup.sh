@@ -94,7 +94,7 @@ show_status() {
     echo -e "• Shell del sistema:     ${CYAN}${login_shell}${NC}"
     echo -e "• Directorio módulos:    ${CYAN}${BASH_SETUP_DIR}${NC}"
 
-    if [ -f "$BASHRC_FILE" ] && grep -q "omarchy/default/bash/rc" "$BASHRC_FILE" 2>/dev/null; then
+    if [ -f "$BASHRC_FILE" ] && grep -q "default/bash/rc" "$BASHRC_FILE" 2>/dev/null; then
         echo -e "• Omarchy default rc:    ${GREEN}✅ Cargado en ~/.bashrc${NC}"
     else
         echo -e "• Omarchy default rc:    ${YELLOW}⚠️  No referenciado explícitamente en ~/.bashrc${NC}"

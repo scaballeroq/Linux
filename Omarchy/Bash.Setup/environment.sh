@@ -102,4 +102,3 @@ export LIBVIRT_DEFAULT_URI="qemu:///system"
 # Rutas para actualización de Antigravity
 export UPDATE_ANTIGRAVITY_PATH="/usr/local/bin/update-antigravity"
 export UPDATE_ANTIGRAVITY_IDE_PATH="/usr/local/bin/update-antigravity-ide"
-export UPDATE_ANTIGRAVITY_CLI_PATH="$HOME/.local/bin/update-antigravity-cli"

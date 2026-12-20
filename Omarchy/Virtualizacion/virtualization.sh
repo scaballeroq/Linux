@@ -108,15 +108,21 @@ check_status() {
         echo "⚠️ No iniciada o pendiente de configuración inicial"
     fi
 
-    echo -n "• Zona 'libvirt' en Firewalld: "
-    if command -v firewall-cmd >/dev/null 2>&1 && systemctl is-active --quiet firewalld; then
-        if firewall-cmd --get-zones 2>/dev/null | grep -qw "libvirt"; then
-            echo "✅ Zona 'libvirt' cargada y disponible"
+    echo -n "• Cortafuegos (Libvirt virbr0): "
+    if command -v ufw >/dev/null 2>&1 && systemctl is-active --quiet ufw; then
+        if sudo -n ufw status 2>/dev/null | grep -q "virbr0"; then
+            echo "✅ UFW activo con reglas para virbr0"
         else
-            echo "⚠️ Zona 'libvirt' no cargada aún (se activará al instalar libvirt y recargar firewalld)"
+            echo "ℹ️ UFW activo (reglas virbr0 pendientes o gestionadas por DEFAULT_FORWARD_POLICY)"
+        fi
+    elif command -v firewall-cmd >/dev/null 2>&1 && systemctl is-active --quiet firewalld; then
+        if firewall-cmd --get-zones 2>/dev/null | grep -qw "libvirt"; then
+            echo "✅ Firewalld activo con zona 'libvirt'"
+        else
+            echo "⚠️ Firewalld activo, pero zona 'libvirt' no cargada aún"
         fi
     else
-        echo "ℹ️ Firewalld no activo"
+        echo "ℹ️ Ni UFW ni Firewalld activos"
     fi
 
     echo -n "• Almacenamiento VM (/var/lib/libvirt/images): "
@@ -330,42 +336,47 @@ if [ -f /etc/libvirt/qemu.conf ]; then
 fi
 
 # ---------------------------------------------------------------------------
-# 5. Backend de Firewall y Red Libvirt (/etc/libvirt/network.conf y Firewalld)
+# 5. Backend de Firewall y Red Libvirt (/etc/libvirt/network.conf + UFW/Firewalld)
 # ---------------------------------------------------------------------------
 echo "ℹ️ Configurando backend de firewall e integración de red en libvirt..."
 
-# Desactivar y purgar UFW si existe (Omarchy utiliza exclusivamente Firewalld)
-if command -v ufw >/dev/null 2>&1 || systemctl is-active --quiet ufw; then
-    echo "⚠️ UFW detectado. UFW no es compatible con el diseño de red y bloquea virbr0/vnet."
-    echo "ℹ️ Desactivando UFW en favor exclusivo de Firewalld..."
-    sudo systemctl disable --now ufw 2>/dev/null || true
-fi
-
-# Con Firewalld activo, el backend recomendado en Arch/Omarchy es "iptables" (mediante iptables-nft)
-# para evitar que virtnetworkd cree cadenas nftables independientes que colisionen con las zonas de firewalld.
-if [ -f /etc/libvirt/network.conf ]; then
-    if systemctl is-active --quiet firewalld || systemctl is-enabled --quiet firewalld; then
+if command -v firewall-cmd >/dev/null 2>&1 && (systemctl is-active --quiet firewalld || systemctl is-enabled --quiet firewalld); then
+    if [ -f /etc/libvirt/network.conf ]; then
         echo "ℹ️ Firewalld detectado: configurando firewall_backend = \"iptables\" (iptables-nft)..."
         sudo sed -i 's/^#*firewall_backend = .*/firewall_backend = "iptables"/' /etc/libvirt/network.conf 2>/dev/null || true
-    else
-        echo "ℹ️ Firewalld no detectado: manteniendo firewall_backend = \"nftables\"..."
+    fi
+    if systemctl is-active --quiet firewalld; then
+        echo "ℹ️ Recargando definiciones de zonas de Firewalld para cargar zona 'libvirt'..."
+        sudo firewall-cmd --reload 2>/dev/null || true
+        echo "ℹ️ Configurando zonas y reenvío NAT en Firewalld para libvirt..."
+        sudo firewall-cmd --permanent --zone=libvirt --add-interface=virbr0 2>/dev/null || true
+        sudo firewall-cmd --permanent --zone=libvirt --add-forward 2>/dev/null || true
+        sudo firewall-cmd --permanent --zone=home --add-masquerade 2>/dev/null || true
+        sudo firewall-cmd --permanent --zone=public --add-masquerade 2>/dev/null || true
+        sudo firewall-cmd --reload 2>/dev/null || true
+        echo "  ✅ Reglas de reenvío y masquerade aplicadas en Firewalld (zonas libvirt y home)."
+    fi
+elif command -v ufw >/dev/null 2>&1 && (systemctl is-active --quiet ufw || systemctl is-enabled --quiet ufw); then
+    if [ -f /etc/libvirt/network.conf ]; then
+        echo "ℹ️ UFW nativo de Omarchy detectado: configurando firewall_backend = \"nftables\"..."
         sudo sed -i 's/^#*firewall_backend = .*/firewall_backend = "nftables"/' /etc/libvirt/network.conf 2>/dev/null || true
     fi
-fi
-
-# Configuración de reglas en Firewalld para NAT y puente virtual (virbr0)
-if command -v firewall-cmd >/dev/null 2>&1 && systemctl is-active --quiet firewalld; then
-    echo "ℹ️ Recargando definiciones de zonas de Firewalld para cargar zona 'libvirt'..."
-    # Primero recargamos para que Firewalld detecte el archivo /usr/lib/firewalld/zones/libvirt.xml recién instalado
-    sudo firewall-cmd --reload 2>/dev/null || true
-
-    echo "ℹ️ Configurando zonas y reenvío NAT en Firewalld para libvirt..."
-    sudo firewall-cmd --permanent --zone=libvirt --add-interface=virbr0 2>/dev/null || true
-    sudo firewall-cmd --permanent --zone=libvirt --add-forward 2>/dev/null || true
-    sudo firewall-cmd --permanent --zone=home --add-masquerade 2>/dev/null || true
-    sudo firewall-cmd --permanent --zone=public --add-masquerade 2>/dev/null || true
-    sudo firewall-cmd --reload 2>/dev/null || true
-    echo "  ✅ Reglas de reenvío y masquerade aplicadas en Firewalld (zonas libvirt y home)."
+    if [ -f /etc/default/ufw ]; then
+        sudo sed -i 's/^DEFAULT_FORWARD_POLICY=.*/DEFAULT_FORWARD_POLICY="ACCEPT"/' /etc/default/ufw 2>/dev/null || true
+    fi
+    if systemctl is-active --quiet ufw; then
+        sudo ufw allow in on virbr0 comment "Libvirt virbr0 in" >/dev/null 2>&1 || true
+        sudo ufw allow out on virbr0 comment "Libvirt virbr0 out" >/dev/null 2>&1 || true
+        sudo ufw route allow in on virbr0 comment "Libvirt virbr0 route in" >/dev/null 2>&1 || true
+        sudo ufw route allow out on virbr0 comment "Libvirt virbr0 route out" >/dev/null 2>&1 || true
+        sudo ufw reload >/dev/null 2>&1 || true
+        echo "  ✅ Reglas para puente virbr0 y reenvío aplicadas en UFW."
+    fi
+else
+    if [ -f /etc/libvirt/network.conf ]; then
+        echo "ℹ️ Sin cortafuegos activo: manteniendo firewall_backend = \"nftables\"..."
+        sudo sed -i 's/^#*firewall_backend = .*/firewall_backend = "nftables"/' /etc/libvirt/network.conf 2>/dev/null || true
+    fi
 fi
 
 # ---------------------------------------------------------------------------
@@ -422,8 +433,8 @@ if ! sudo virsh net-info default >/dev/null 2>&1; then
     fi
 fi
 
-# Si la red default ya estaba activa, la reiniciamos para aplicar cambios de firewalld
-if sudo virsh net-info default 2>/dev/null | grep -q "Activo:.*sí"; then
+# Si la red default ya estaba activa, la reiniciamos para aplicar cambios de cortafuegos
+if LANG=C sudo virsh net-info default 2>/dev/null | grep -q "Active:.*yes"; then
     sudo virsh net-destroy default 2>/dev/null || true
 fi
 sudo virsh net-start default 2>/dev/null || true

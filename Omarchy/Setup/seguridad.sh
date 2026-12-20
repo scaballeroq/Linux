@@ -24,7 +24,7 @@
 #     * net.ipv4.ping_group_range = 0 2147483647 (ping en contenedores rootless).
 #     * net.ipv4.ip_forward = 1 y net.ipv6.conf.all.forwarding = 1 (enrutamiento de paquetes).
 #     * net.ipv6.conf.all.accept_ra = 2 (preserva autoconfiguración IPv6 SLAAC con reenvío activo).
-#     * Filtro anti-spoofing rp_filter = 1, SYN cookies y protección contra redirects.
+#     * Filtro anti-spoofing rp_filter = 2 (loose), SYN cookies y protección contra redirects.
 #     * Restricción de memoria kernel.kptr_restrict = 2 y dmesg_restrict = 1.
 #   - DNS-over-TLS oportunista y DNSSEC en systemd-resolved (/etc/systemd/resolved.conf.d/).
 #   - Diagnóstico O(1) de solo lectura (--status).
@@ -177,9 +177,16 @@ show_status() {
             $SUDO ufw status verbose
         else
             echo -e "${YELLOW}  (Ejecuta con 'sudo $0 --status' para listar las reglas detalladas de UFW del kernel)${NC}"
-            if [[ -f "/etc/ufw/user.rules" ]]; then
+            if [[ -r "/etc/ufw/user.rules" ]]; then
                 echo -e "  • Reglas configuradas en /etc/ufw/user.rules:"
                 grep -E "^\-A ufw-user-input" /etc/ufw/user.rules 2>/dev/null | sed 's/-A ufw-user-input /    /g' || true
+            fi
+        fi
+        if command -v ufw-docker &>/dev/null; then
+            if grep -q "BEGIN UFW AND DOCKER" /etc/ufw/after.rules 2>/dev/null; then
+                echo -e "  • Protección ufw-docker:     ${GREEN}✅ Activa (/etc/ufw/after.rules)${NC}"
+            else
+                echo -e "  • Protección ufw-docker:     ${CYAN}ℹ️  Disponible (ufw-docker instalado)${NC}"
             fi
         fi
     else
@@ -440,8 +447,15 @@ $SUDO ufw allow 5353/udp comment 'mDNS Discovery' >/dev/null 2>&1 || true
 $SUDO ufw allow 22/tcp comment 'SSH Remote Access' >/dev/null 2>&1 || true
 
 # Docker / Podman DNS (resolución interna de contenedores hacia host 172.17.0.1)
-$SUDO ufw allow proto udp from 172.16.0.0/12 to 172.17.0.1 port 53 comment 'allow-docker-dns' >/dev/null 2>&1 || true
-$SUDO ufw allow proto udp from 192.168.0.0/16 to 172.17.0.1 port 53 comment 'allow-docker-dns' >/dev/null 2>&1 || true
+$SUDO ufw allow in proto udp from 172.16.0.0/12 to 172.17.0.1 port 53 comment 'allow-docker-dns' >/dev/null 2>&1 || true
+$SUDO ufw allow in proto udp from 192.168.0.0/16 to 172.17.0.1 port 53 comment 'allow-docker-dns' >/dev/null 2>&1 || true
+
+# Protecciones nativas ufw-docker de Omarchy (evita exposición accidental de puertos de contenedores)
+if command -v ufw-docker &>/dev/null; then
+    if ! $SUDO grep -q "BEGIN UFW AND DOCKER" /etc/ufw/after.rules 2>/dev/null; then
+        $SUDO ufw-docker install >/dev/null 2>&1 || true
+    fi
+fi
 
 # Puertos de desarrollo si se solicitaron por parámetro
 if [[ "$DEV_PORTS_ACTION" == "open" ]]; then

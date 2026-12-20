@@ -90,7 +90,7 @@ show_status() {
     if id -nG "$USER" | grep -qw "docker"; then
         echo -e "• Permisos grupo:       ${GREEN}✅ $USER en grupo 'docker'${NC}"
     else
-        echo -e "• Permisos grupo:       ${YELLOW}⚠️  $USER no está en grupo 'docker' (ejecuta: just docker-setup)${NC}"
+        echo -e "• Permisos grupo:       ${YELLOW}⚠️  $USER no está en grupo 'docker' (opcional: just docker-sudoless)${NC}"
     fi
     echo -e "${BOLD}=================================================================${NC}"
 }

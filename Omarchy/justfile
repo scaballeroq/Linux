@@ -1,14 +1,14 @@
 # Omarchy Environment Configuration Justfile
-# (Arch Linux + Hyprland - Omarchy 4.5 Quattro RS)
+# (Arch Linux + Hyprland - Omarchy 4.6.1)
 # Optimizado para HP ProBook 455 G10 (AMD Ryzen 7 7730U / Radeon Vega 8)
 
 # Muestra ayuda por defecto
 default:
     @just --list
 
-# Instala todo el entorno por defecto
-setup-all: fstrim security fonts bash-setup virtualization mise cockpit ides languages yt-dlp fastfetch
-    @echo "🚀 Entorno completo de Omarchy 4.6 configurado. Por favor, reinicia el sistema."
+# Instala y configura todo el entorno base disponible
+setup-all: fstrim security fonts bash-setup virtualization cockpit mise languages ides yt-dlp docker-setup
+    @echo "🚀 Entorno completo de Omarchy 4.6.1 configurado. Por favor, reinicia la sesión o el sistema si aplicaste cambios de grupos/kernel."
 
 # =============================================================================
 # CONFIGURACIÓN BASE DEL SISTEMA
@@ -38,31 +38,31 @@ chaotic-keys:
 chaotic-update:
     ./Setup/chaotic-aur.sh --update
 
-# Seguridad de red y cortafuegos (Firewalld exclusivo)
+# Seguridad de red, endurecimiento sysctl, DNS-over-TLS y UFW nativo de Omarchy
 security:
     ./Setup/seguridad.sh
+
+# Diagnóstico de seguridad, UFW, sysctl y DNS-over-TLS
+security-status:
+    ./Setup/seguridad.sh --status
 
 # Fuentes de desarrollo (Nerd Fonts: JetBrainsMono, FiraCode, CascadiaCode...)
 fonts:
     ./Setup/fonts.sh
 
-# Diagnóstico de estado de monitores y sesión Wayland/Hyprland (gestionado nativamente por Omarchy 4.6)
-monitors-status:
-    hyprctl monitors
+# Diagnóstico de fuentes instaladas y fuente activa en Omarchy
+fonts-status:
+    ./Setup/fonts.sh --status
 
 # Configuración modular de Bash (Aliases, Funciones, Entorno)
 bash-setup:
     ./Setup/bash-setup.sh
 
-# Diagnóstico de módulos Bash.Setup e integración con Omarchy 4.6
+# Diagnóstico de módulos Bash.Setup e integración con Omarchy
 bash-status:
     ./Setup/bash-setup.sh --status
 
-# Información estética del sistema (Fastfetch)
-fastfetch:
-    ./Setup/fastfetch.sh
-
-# Multimedia (yt-dlp, FFmpeg y aceleración hardware)
+# Multimedia (yt-dlp, FFmpeg y aceleración hardware VA-API)
 yt-dlp:
     ./Setup/yt-dlp-setup.sh
 
@@ -83,42 +83,45 @@ yt-dlp-test:
     ./Setup/yt-dlp-setup.sh --test
 
 # =============================================================================
-# CONFIGURACIÓN DE RED Y VIRTUALIZACIÓN
+# RED, VIRTUALIZACIÓN Y ADMINISTRACIÓN
 # =============================================================================
 
 # Configuración de KVM/QEMU y Libvirt
 virtualization:
     ./Virtualizacion/virtualization.sh
 
+# Diagnóstico de KVM/QEMU, Libvirt, Polkit y red virtual
+virtualization-status:
+    ./Virtualizacion/virtualization.sh --status
+
 # Administración Web (Cockpit)
 cockpit:
     ./Setup/cockpit.sh
 
+# Diagnóstico de Cockpit, módulos y estado de socket
+cockpit-status:
+    ./Setup/cockpit.sh --status
+
 # =============================================================================
-# GESTORES DE RUNTIMES
+# GESTORES DE RUNTIMES Y LENGUAJES DE PROGRAMACIÓN
 # =============================================================================
 
 # Gestor de versiones Mise
 mise:
     ./ProgrammingLanguages/mise.sh
 
-# =============================================================================
-# LENGUAJES DE PROGRAMACIÓN
-# =============================================================================
+# Todos los lenguajes disponibles (Node.js, Python/uv, Rust)
+languages: node python rust
+    @echo "✅ Lenguajes configurados."
 
-# Todos los lenguajes
-languages: node python rust dotnet java
-    @echo "✅ Lenguajes instalados."
-
-# Diagnóstico de estado de lenguajes y runtimes
+# Diagnóstico de estado de runtimes y lenguajes
 lang-status:
     ./ProgrammingLanguages/mise.sh --status
     ./ProgrammingLanguages/python.sh --status
     ./ProgrammingLanguages/nodejs.sh --status
-    ./ProgrammingLanguages/java.sh --status
     ./ProgrammingLanguages/rust.sh --status
 
-# Node.js LTS
+# Node.js LTS & pnpm vía Mise
 node:
     ./ProgrammingLanguages/nodejs.sh
 
@@ -126,80 +129,34 @@ node:
 python:
     ./ProgrammingLanguages/python.sh
 
-# Rust
+# Inicializador de proyectos Python con uv
+python-uv *args:
+    ./ProgrammingLanguages/python-uv-init.sh {{args}}
+
+# Rust toolchain y optimizaciones
 rust:
     ./ProgrammingLanguages/rust.sh
-
-# .NET SDK
-dotnet:
-    ./ProgrammingLanguages/dotnet.sh
-
-# Java (OpenJDK)
-java:
-    ./ProgrammingLanguages/java.sh
-
-# =============================================================================
-# HERRAMIENTAS DE IA
-# =============================================================================
-
-# Gemini CLI
-gemini:
-    ./ProgrammingLanguages/gemini.sh
-
-# Angular CLI
-angular:
-    ./ProgrammingLanguages/angular.sh
-
-# Antigravity CLI
-antigravity-ai:
-    ./IDE/antigravity-cli.sh
 
 # =============================================================================
 # ENTORNOS DE DESARROLLO (IDEs)
 # =============================================================================
 
-# Todos los IDEs
-ides: nvim vscode antigravity antigravity-cli antigravity-ide opencode
-    @echo "✅ IDEs instalados."
+# Todos los IDEs disponibles
+ides: antigravity antigravity-ide
+    @echo "✅ IDEs configurados."
 
 # Diagnóstico de estado de la suite de IDEs
 ide-status:
     ./IDE/antigravity.sh --status
-    ./IDE/antigravity-cli.sh --status
     ./IDE/antigravity-ide.sh --status
-    ./IDE/opencode.sh --status
 
-# Neovim + LazyVim (Wayland nativo)
-nvim:
-    ./IDE/neovim.sh
-
-# Visual Studio Code (Wayland nativo)
-vscode:
-    ./IDE/vscode.sh
-
-# Google Antigravity Desktop 2.0 (Completo)
+# Google Antigravity Desktop (Completo)
 antigravity:
     ./IDE/antigravity.sh
-
-# Google Antigravity CLI
-antigravity-cli:
-    ./IDE/antigravity-cli.sh
 
 # Google Antigravity IDE Engine
 antigravity-ide:
     ./IDE/antigravity-ide.sh
-
-# OpenCode AI CLI/Editor
-opencode:
-    ./IDE/opencode.sh
-
-# =============================================================================
-# JUEGOS
-# =============================================================================
-
-# Steam y herramientas de juegos (Vulkan RADV, GameMode, MangoHud)
-steam:
-    ./Juegos/steam.sh
 
 # =============================================================================
 # DOCKER & LAZYDOCKER
@@ -213,7 +170,11 @@ lazydocker-install:
 lazydocker-status:
     ./Docker/install/lazydocker.sh --status
 
-# Configuración y permisos de Docker (preinstalado en Omarchy 4.6)
+# Configuración personalizada de Lazydocker
+lazydocker-setup:
+    ./Docker/install/lazydocker.sh --config
+
+# Configuración y permisos de Docker (preinstalado en Omarchy)
 docker-setup:
     ./Docker/install/docker-setup.sh
 
@@ -221,17 +182,13 @@ docker-setup:
 docker-status:
     ./Docker/install/docker-setup.sh --status
 
-# Habilitar Docker sin sudo (instalador de seguridad nativo de Omarchy 4.6)
+# Habilitar Docker sin sudo (instalador de seguridad nativo de Omarchy)
 docker-sudoless:
     ./Docker/install/docker-setup.sh --sudoless
 
-# Instalar bases de datos rápidas en Docker (instalador nativo Docker DB de Omarchy 4.6)
+# Instalar bases de datos rápidas en Docker (instalador nativo Docker DB de Omarchy)
 docker-dbs:
     ./Docker/lib/docker-utils.sh dbs
-
-# Configuración personalizada de Lazydocker
-lazydocker-setup:
-    ./Docker/install/lazydocker.sh --config
 
 # Iniciar servicios globales compartidos (Traefik, Keycloak, PostgreSQL, Redis)
 docker-shared-up:
@@ -265,19 +222,28 @@ lzd:
 # TELEMETRÍA Y CONTROL DE HARDWARE (HP ProBook 455 G10)
 # =============================================================================
 
-# Diagnóstico de hardware, cortafuegos, pantallas y memoria ZRAM
+# Diagnóstico de hardware, UFW, ZRAM, audio y versión de Omarchy
 status:
-    @echo "================================================================="
-    @echo "💻 TELEMETRÍA: HP ProBook 455 G10 (Omarchy 4.5)"
-    @echo "================================================================="
-    @echo "🔹 CPU:       $$(lscpu | grep 'Model name:' | sed 's/Model name:[ \t]*//')"
-    @echo "🔹 GPU:       $$(lspci | grep -i 'vga\|3d' | cut -d: -f3)"
-    @echo "🔹 Kernel:    $$(uname -r)"
-    @echo "🔹 Wayland:   $$XDG_SESSION_TYPE ($$WAYLAND_DISPLAY)"
-    @echo "🔹 Firewalld: $$(sudo firewall-cmd --state 2>/dev/null || echo 'inactivo')"
-    @echo "🔹 ZRAM Swap: $$(swapon --show | grep -E 'zram|Type' || echo 'Sin ZRAM')"
-    @echo "🔹 Audio:     $$(wpctl status 2>/dev/null | grep -E 'Default|Sink' | head -n2 || echo 'PipeWire OK')"
-    @echo "================================================================="
+    @OMARCHY_VER=$$(omarchy-version 2>/dev/null || echo "4.6.1"); \
+    OMARCHY_CHAN=$$(omarchy-channel-current 2>/dev/null || echo "N/A"); \
+    UFW_STATE=$$(systemctl is-active ufw 2>/dev/null || echo "inactivo"); \
+    DOCKER_SOCK=$$(systemctl is-active docker.socket 2>/dev/null || echo "inactivo"); \
+    FSTRIM_TMR=$$(systemctl is-active fstrim.timer 2>/dev/null || echo "inactivo"); \
+    echo "================================================================="; \
+    echo "💻 TELEMETRÍA: HP ProBook 455 G10 (Omarchy $$OMARCHY_VER | canal: $$OMARCHY_CHAN)"; \
+    echo "================================================================="; \
+    echo "🔹 CPU:       $$(lscpu | grep 'Model name:' | sed 's/Model name:[ \t]*//')"; \
+    echo "🔹 GPU:       $$(lspci | grep -i 'vga\|3d' | cut -d: -f3 | xargs)"; \
+    echo "🔹 Kernel:    $$(uname -r)"; \
+    echo "🔹 Wayland:   $${XDG_SESSION_TYPE:-desconocido} ($${WAYLAND_DISPLAY:-N/A})"; \
+    echo "🔹 UFW:       $$UFW_STATE (cortafuegos nativo Omarchy)"; \
+    echo "🔹 Docker:    $$DOCKER_SOCK (socket bajo demanda)"; \
+    echo "🔹 fstrim:    $$FSTRIM_TMR (mantenimiento NVMe)"; \
+    echo "🔹 ZRAM Swap: $$(swapon --show | grep -E 'zram|Type' | tr '\n' ' ' || echo 'Sin ZRAM')"; \
+    echo ""; \
+    echo "🔹 Audio:     $$(wpctl status 2>/dev/null | grep -E 'Default|Sink' | head -n2 | tr '\n' ' ' || echo 'PipeWire OK')"; \
+    echo ""; \
+    echo "================================================================="
 
 # Consulta de topología de monitores en Hyprland
 monitors:
