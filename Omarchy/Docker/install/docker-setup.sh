@@ -140,7 +140,7 @@ show_status() {
     else
         echo -e "• daemon.json:          ${YELLOW}⚠️  No existe${NC}"
     fi
-i es 
+
     if command -v ufw-docker &>/dev/null; then
         if grep -q "BEGIN UFW AND DOCKER" /etc/ufw/after.rules 2>/dev/null; then
             echo -e "• Protección ufw-docker: ${GREEN}✅ Activa (/etc/ufw/after.rules)${NC}"
@@ -245,8 +245,10 @@ configure_docker_group() {
         if command -v omarchy-sudo-docker &>/dev/null && omarchy-sudo-docker --configured; then
             log_info "Seguridad Omarchy: Docker requiere sudo/polkit por defecto."
             log_info "Para habilitar Docker sin sudo: Menú Omarchy > Configurar > Seguridad > Docker sin sudo (o usa --sudoless)."
-        else
+        elif id -nG "$USER" | grep -qw "docker"; then
             log_ok "Docker sin sudo ya configurado para '$USER'."
+        else
+            log_info "Seguridad activa: '$USER' no pertenece al grupo 'docker' (usa sudo/polkit o --sudoless)."
         fi
     fi
 }
@@ -362,7 +364,7 @@ summary() {
     echo "  - Crear proyectos:       dutils create <template> <nombre>"
     echo "  - Servicios globales:    dutils shared up"
     echo "  - Verificar estado:      $0 --status"
-    if ! id -nG "$USER" | grep -qw "docker"; then
+    if [ "$ENABLE_SUDOLESS" = true ] && ! id -nG "$USER" | grep -qw "docker"; then
         echo "  - Activar grupo ahora:   newgrp docker"
     fi
     echo ""
