@@ -490,7 +490,7 @@ test_ytdlp() {
     echo -e "${BLUE}🔍 Extrayendo metadatos de prueba (YouTube n-sig / JS Challenge)...${NC}"
     local test_url="https://www.youtube.com/watch?v=dQw4w9WgXcQ"
     local test_result
-    if test_result=$(run_as_user yt-dlp --simulate --no-warnings --print "%(title)s [%(resolution)s]" "$test_url" 2>&1); then
+    if test_result=$(run_as_user yt-dlp --simulate --no-warnings --no-sponsorblock --print "%(title)s [%(resolution)s]" "$test_url" 2>&1); then
         echo -e "${GREEN}✔ Extracción y descifrado JS exitoso:${NC}"
         echo -e "  ${BOLD}$test_result${NC}"
         notify_desktop "yt-dlp Omarchy" "Prueba de extracción y descifrado JS completada con éxito."
